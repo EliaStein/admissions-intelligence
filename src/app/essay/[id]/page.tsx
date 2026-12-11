@@ -188,7 +188,7 @@ export default function EssayDetailPage() {
             {activeTab === 'feedback' && essay.essay_feedback && (
               <div>
                 <div
-                  className="text-gray-800 bg-blue-50 p-4 rounded-lg prose prose-sm max-w-none"
+                  className="feedback-prose bg-blue-50 p-4 sm:p-6 rounded-lg"
                   dangerouslySetInnerHTML={{
                     __html: marked(essay.essay_feedback)
                   }}

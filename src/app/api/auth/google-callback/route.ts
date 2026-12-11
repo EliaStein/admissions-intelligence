@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { supabaseUrl, supabaseAnonKey } from '@/config/supabase'
 import { getAdminClient } from '@/lib/supabase-admin-client'
 import { ViralLoopsService } from '@/services/viralLoopsService'
-import { FREE_SIGNUP_CREDITS } from '@/config/products'
+import { ensureUserProfile, namesFromAuthUser } from '@/lib/ensure-user-profile'
 
 export async function POST(request: NextRequest) {
   console.log('🔥 GOOGLE CALLBACK ENDPOINT HIT!');
@@ -35,94 +35,52 @@ export async function POST(request: NextRequest) {
     const { referralCode, userType } = body;
     console.log('🎯 Referral code from request:', referralCode);
 
-    // Get admin client for database operations
-    const supabaseAdmin = await getAdminClient();
+    // Find the profile, or create it (with the free first review) on a first sign-in.
+    const ensured = await ensureUserProfile(user, { referralCode, userType });
 
-    // Check if user already exists
-    const { data: existingUser, error: checkError } = await supabaseAdmin
-      .from('users')
-      .select('id, referral_code_used')
-      .eq('id', user.id)
-      .single();
-
-    console.log('🔍 Existing user check:', {
-      exists: !!existingUser,
-      hasReferralCode: !!existingUser?.referral_code_used,
-      checkError: checkError?.code
-    });
-
-    if (checkError && checkError.code !== 'PGRST116') { // PGRST116 is "not found"
-      console.error('❌ Database error checking existing user:', checkError);
-      return NextResponse.json({ error: 'Database error' }, { status: 500 });
-    }
-
-    let shouldClearReferralCode = false;
-
-    // If user doesn't exist, create new user profile
-    if (!existingUser) {
-      console.log('👤 Creating new user profile...');
-
-      const userMetadata = user.user_metadata || {};
-      const firstName = userMetadata.given_name || userMetadata.first_name || userMetadata.full_name?.split(' ')[0] || 'User';
-      const lastName = userMetadata.family_name || userMetadata.last_name || userMetadata.full_name?.split(' ').slice(1).join(' ') || '';
-      const email = user.email;
-
-      if (!email) {
-        console.error('❌ No email found in user data');
+    if (ensured.status === 'failed') {
+      console.error('❌ Could not ensure user profile:', ensured.reason);
+      if (ensured.reason === 'account has no email') {
         return NextResponse.json({ error: 'No email found' }, { status: 400 });
       }
+      return NextResponse.json({ error: 'Failed to create user profile' }, { status: 500 });
+    }
 
-      // Create user profile
-      const { error: insertError } = await supabaseAdmin
-        .from('users')
-        .insert({
-          id: user.id,
-          email: email.toLowerCase(),
-          first_name: firstName,
-          last_name: lastName,
-          role: userType || 'student', // Use provided userType or default to 'student'
-          is_active: true,
-          credits: FREE_SIGNUP_CREDITS,
-          referral_code_used: referralCode || null
-        });
+    const isNewUser = ensured.status === 'created';
+    const { firstName, lastName } = namesFromAuthUser(user);
+    const email = user.email!;
+    let shouldClearReferralCode = false;
 
-      if (insertError) {
-        console.error('❌ Failed to create user profile:', insertError);
-        return NextResponse.json({ error: 'Failed to create user profile' }, { status: 500 });
-      }
-
+    if (isNewUser) {
       console.log('✅ User profile created successfully');
 
       // Register with Viral Loops
       try {
-        const viralLoopsData = {
+        console.log('🔗 Registering with Viral Loops:', { hasReferralCode: !!referralCode });
+        await ViralLoopsService.registerParticipant({
           email,
           firstname: firstName,
           lastname: lastName,
           ...(referralCode && { referralCode })
-        };
-
-        console.log('🔗 Registering with Viral Loops:', { email, firstName, lastName, hasReferralCode: !!referralCode });
-        await ViralLoopsService.registerParticipant(viralLoopsData);
+        });
         console.log('✅ Viral Loops registration successful');
-
-        if (referralCode) {
-          shouldClearReferralCode = true;
-        }
       } catch (viralLoopsError) {
         console.error('❌ Viral Loops registration failed:', viralLoopsError);
         // Don't fail the whole process if Viral Loops fails
-        if (referralCode) {
-          shouldClearReferralCode = true; // Still clear it to prevent retry loops
-        }
+      }
+
+      // Cleared even when Viral Loops fails, to prevent retry loops
+      if (referralCode) {
+        shouldClearReferralCode = true;
       }
     } else {
       console.log('👤 User already exists');
 
       // If user exists but doesn't have a referral code and one is provided, update it
-      if (!existingUser.referral_code_used && referralCode) {
+      if (!ensured.profile.referral_code_used && referralCode) {
         console.log('🔗 Updating existing user with referral code...');
 
+        const supabaseAdmin = await getAdminClient();
         const { error: updateError } = await supabaseAdmin
           .from('users')
           .update({ referral_code_used: referralCode })
@@ -135,13 +93,8 @@ export async function POST(request: NextRequest) {
 
           // Try to register with Viral Loops with the referral code
           try {
-            const email = user.email;
-            const userMetadata = user.user_metadata || {};
-            const firstName = userMetadata.given_name || userMetadata.first_name || userMetadata.full_name?.split(' ')[0] || 'User';
-            const lastName = userMetadata.family_name || userMetadata.last_name || userMetadata.full_name?.split(' ').slice(1).join(' ') || '';
-
             await ViralLoopsService.registerParticipant({
-              email: email!,
+              email,
               firstname: firstName,
               lastname: lastName,
               referralCode
@@ -163,8 +116,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       shouldClearReferralCode,
-      message: existingUser ? 'User profile updated' : 'User profile created successfully',
-      newUser: !existingUser,
+      message: isNewUser ? 'User profile created successfully' : 'User profile updated',
+      newUser: isNewUser,
       userEmail: user.email
     });
 

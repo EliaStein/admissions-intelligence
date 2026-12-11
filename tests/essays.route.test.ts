@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 
 vi.mock('@/lib/api-auth', () => ({ getAuthenticatedUser: vi.fn() }));
 vi.mock('@/lib/supabase-admin-client', () => ({ getAdminClient: vi.fn() }));
+vi.mock('@/lib/ensure-user-profile', () => ({ ensureUserProfile: vi.fn() }));
 vi.mock('@/services/creditService', () => ({
   CreditService: { consumeCredits: vi.fn(), addCredits: vi.fn() },
 }));
@@ -19,6 +20,7 @@ vi.mock('@/services/essayDuplicateDetectionService', () => ({
 import { POST } from '@/app/api/essays/route';
 import { getAuthenticatedUser } from '@/lib/api-auth';
 import { getAdminClient } from '@/lib/supabase-admin-client';
+import { ensureUserProfile } from '@/lib/ensure-user-profile';
 import { CreditService } from '@/services/creditService';
 import { AIService } from '@/services/aiService';
 import { EmailService } from '@/services/emailService';
@@ -64,6 +66,10 @@ beforeEach(() => {
   insertedEssay = undefined;
   (getAuthenticatedUser as Mock).mockResolvedValue({ id: 'user-1', email: 'auth@example.com' });
   (getAdminClient as Mock).mockResolvedValue(fakeAdmin());
+  (ensureUserProfile as Mock).mockResolvedValue({
+    status: 'exists',
+    profile: { first_name: 'Profile', last_name: 'Name', email: 'auth@example.com', referral_code_used: null },
+  });
   (CreditService.consumeCredits as Mock).mockResolvedValue(true);
   (CreditService.addCredits as Mock).mockResolvedValue(true);
   (AIService.processAIFeedbackRequest as Mock).mockResolvedValue({ feedback: 'Nice work' });
@@ -147,5 +153,59 @@ describe('POST /api/essays — credits & duplicates', () => {
       1,
       'Refund: feedback generation failed (missing anthropic_api_key env var)'
     );
+  });
+});
+
+describe('POST /api/essays — account with no profile row', () => {
+  it('repairs the profile before the credit check', async () => {
+    const order: string[] = [];
+    (ensureUserProfile as Mock).mockImplementation(async () => {
+      order.push('ensure');
+      return {
+        status: 'created',
+        profile: { first_name: 'Sam', last_name: 'Lee', email: 'auth@example.com', referral_code_used: null },
+      };
+    });
+    (CreditService.consumeCredits as Mock).mockImplementation(async () => {
+      order.push('consume');
+      return true;
+    });
+
+    const res = await POST(makeReq({ essay: baseEssay, word_count: 500 }));
+
+    expect(res.status).toBe(200);
+    expect(order).toEqual(['ensure', 'consume']);
+    expect((ensureUserProfile as Mock).mock.calls[0][0]).toMatchObject({ id: 'user-1' });
+  });
+
+  it('fills in the name the wizard could not read yet', async () => {
+    (ensureUserProfile as Mock).mockResolvedValue({
+      status: 'created',
+      profile: { first_name: 'Sam', last_name: 'Lee', email: 'auth@example.com', referral_code_used: null },
+    });
+
+    await POST(makeReq({ essay: { ...baseEssay, student_first_name: '', student_last_name: '' }, word_count: 500 }));
+
+    expect(insertedEssay?.student_first_name).toBe('Sam');
+    expect(insertedEssay?.student_last_name).toBe('Lee');
+  });
+
+  it('keeps the name the student typed', async () => {
+    await POST(makeReq({ essay: baseEssay, word_count: 500 }));
+
+    expect(insertedEssay?.student_first_name).toBe('Auth');
+    expect(insertedEssay?.student_last_name).toBe('User');
+  });
+
+  it('stops without charging when the profile cannot be created', async () => {
+    (ensureUserProfile as Mock).mockResolvedValue({ status: 'failed', reason: 'insert failed 23502' });
+
+    const res = await POST(makeReq({ essay: baseEssay, word_count: 500 }));
+    const body = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(body)).not.toContain('23502');
+    expect(CreditService.consumeCredits).not.toHaveBeenCalled();
+    expect(insertedEssay).toBeUndefined();
   });
 });

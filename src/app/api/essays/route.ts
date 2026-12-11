@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Essay } from '../../../types/essay';
 import { getAdminClient } from '../../../lib/supabase-admin-client';
 import { getAuthenticatedUser } from '../../../lib/api-auth';
+import { ensureUserProfile } from '../../../lib/ensure-user-profile';
 import { EmailService } from '../../../services/emailService';
 import { AIService } from '../../../services/aiService';
 import { AiFeedbackRequest } from '../../../types/aiService';
@@ -53,6 +54,24 @@ export async function POST(request: NextRequest) {
     // email to an attacker-chosen address, and keying the duplicate/rate-limit
     // checks off a spoofable value.
     essay.student_email = user.email;
+
+    // A signed-in account can be missing its profile row; without it the
+    // credit check below fails and the student sees the paywall instead of
+    // their free first review. Create it here if needed.
+    const ensured = await ensureUserProfile(user);
+    if (ensured.status === 'failed') {
+      console.error('Essay submission: no profile and could not create one:', ensured.reason);
+      return NextResponse.json(
+        { error: 'Account setup incomplete', message: 'We could not finish setting up your account. Please sign out, sign in again, and resubmit.' },
+        { status: 500 }
+      );
+    }
+    // The wizard reads the name from the profile; if the row was only just
+    // created, it sent blanks.
+    if (!essay.student_first_name?.trim()) {
+      essay.student_first_name = ensured.profile.first_name;
+      essay.student_last_name = essay.student_last_name?.trim() ? essay.student_last_name : ensured.profile.last_name;
+    }
 
     // Check for duplicate submissions (personal statements only). Not gated on
     // `wordCount` — every submission now gets feedback, so gating this on the

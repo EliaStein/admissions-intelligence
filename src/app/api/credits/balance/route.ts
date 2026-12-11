@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '../../../../lib/supabase-admin-client';
+import { ensureUserProfile } from '../../../../lib/ensure-user-profile';
 
 export async function GET(request: NextRequest) {
   try {
@@ -24,12 +25,29 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Get user's credit balance
-    const { data, error } = await supabase
-      .from('users')
-      .select('credits')
-      .eq('id', user.id)
-      .single();
+    // Get user's credit balance. maybeSingle, because a signed-in account can
+    // be missing its row (see ensureUserProfile); that case is repaired below
+    // rather than reported as an error, which used to show the paywall.
+    const readBalance = () =>
+      supabase
+        .from('users')
+        .select('credits')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    let { data, error } = await readBalance();
+
+    if (!error && !data) {
+      const ensured = await ensureUserProfile(user);
+      if (ensured.status === 'failed') {
+        console.error('Credit balance: no profile and could not create one:', ensured.reason);
+        return NextResponse.json(
+          { error: 'Failed to fetch credit balance' },
+          { status: 500 }
+        );
+      }
+      ({ data, error } = await readBalance());
+    }
 
     if (error) {
       console.error('Error fetching credit balance:', error);
