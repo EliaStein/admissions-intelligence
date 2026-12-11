@@ -1,3 +1,9 @@
+// Credits a brand-new account starts with. The homepage promises "Your first
+// essay review is completely free", so every sign-up path must grant this —
+// Google sign-ups were created with 0 for over a year and hit the paywall
+// before ever seeing a review.
+export const FREE_SIGNUP_CREDITS = 1;
+
 export interface CreditPackage {
   id: string; // Stripe product ID
   priceId: string; // Stripe price ID

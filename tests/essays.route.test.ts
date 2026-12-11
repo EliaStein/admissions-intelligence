@@ -128,7 +128,7 @@ describe('POST /api/essays — credits & duplicates', () => {
     expect(CreditService.addCredits).toHaveBeenCalledWith(
       'user-1',
       1,
-      'Refund: feedback generation failed'
+      'Refund: feedback generation failed (unexpected error)'
     );
   });
 });

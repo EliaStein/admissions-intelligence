@@ -4,6 +4,7 @@ import OpenAI from 'openai';
 import { CONFIG_KEYS, ConfigService } from './configService';
 import { API_PERSONAL_STATEMENT_AND_RULES_PROMPT, CAPS_FEEDBACK_PROMPT, SUPPLEMENTAL_FEEDBACK_PROMPT } from '../prompts/aiService.prompt';
 import { AiFeedbackRequest, AiFeedbackResponse } from '../types/aiService';
+import { FeedbackGenerationError, describeOpenAIError } from './feedbackError';
 
 export class AIService {
 
@@ -13,7 +14,7 @@ export class AIService {
     if (this.openaiClient) return this.openaiClient;
 
     const openAIKey = await ConfigService.getConfigValue(CONFIG_KEYS.OPEN_AI_KEY);
-    if (!openAIKey) throw new Error('OpenAI API key not found in config table');
+    if (!openAIKey) throw new FeedbackGenerationError('missing OPEN_AI_KEY env var');
 
     return this.openaiClient = new OpenAI({
       apiKey: openAIKey,
@@ -54,7 +55,7 @@ export class AIService {
       return completion.choices[0]?.message?.content || "Unable to generate feedback at this time.";
     } catch (error) {
       console.error('OpenAI API error:', error);
-      throw new Error('Failed to generate AI feedback');
+      throw new FeedbackGenerationError(describeOpenAIError(error));
     }
   }
 

@@ -6,6 +6,7 @@ import { EmailService } from '../../../services/emailService';
 import { AIService } from '../../../services/aiService';
 import { AiFeedbackRequest } from '../../../types/aiService';
 import { CreditService } from '../../../services/creditService';
+import { describeFeedbackFailure } from '../../../services/feedbackError';
 import { EssayDuplicateDetectionService } from '../../../services/essayDuplicateDetectionService';
 
 const MAX_ESSAY_LENGTH = 50_000; // chars; well above any real essay
@@ -162,7 +163,10 @@ export async function POST(request: NextRequest) {
         })
       } catch (aiError) {
         console.error('Error generating feedback:', aiError);
-        await CreditService.addCredits(userId, 1, 'Refund: feedback generation failed'); // refund
+        // The reason goes into the refund's ledger row because function logs
+        // are gone within a day; without it a failure can't be diagnosed later.
+        const reason = describeFeedbackFailure(aiError);
+        await CreditService.addCredits(userId, 1, `Refund: feedback generation failed (${reason})`); // refund
         return NextResponse.json(
           { error: 'Failed to save essay', details: aiError },
           { status: 500 }
