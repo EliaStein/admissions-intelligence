@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 
 vi.mock('@/lib/api-auth', () => ({ getAuthenticatedUser: vi.fn() }));
 vi.mock('@/lib/supabase-admin-client', () => ({ getAdminClient: vi.fn() }));
+vi.mock('@/lib/ensure-user-profile', () => ({ ensureUserProfile: vi.fn() }));
 vi.mock('@/services/creditService', () => ({
   CreditService: { consumeCredits: vi.fn(), addCredits: vi.fn() },
 }));
@@ -19,6 +20,7 @@ vi.mock('@/services/essayDuplicateDetectionService', () => ({
 import { POST } from '@/app/api/essays/route';
 import { getAuthenticatedUser } from '@/lib/api-auth';
 import { getAdminClient } from '@/lib/supabase-admin-client';
+import { ensureUserProfile } from '@/lib/ensure-user-profile';
 import { CreditService } from '@/services/creditService';
 import { AIService } from '@/services/aiService';
 import { EmailService } from '@/services/emailService';
@@ -61,6 +63,10 @@ beforeEach(() => {
   insertedEssay = undefined;
   (getAuthenticatedUser as Mock).mockResolvedValue({ id: 'user-1', email: 'auth@example.com' });
   (getAdminClient as Mock).mockResolvedValue(fakeAdmin());
+  (ensureUserProfile as Mock).mockResolvedValue({
+    status: 'exists',
+    profile: { first_name: 'Profile', last_name: 'Name', email: 'auth@example.com', referral_code_used: null },
+  });
   (CreditService.consumeCredits as Mock).mockResolvedValue(true);
   (CreditService.addCredits as Mock).mockResolvedValue(true);
   (AIService.processAIFeedbackRequest as Mock).mockResolvedValue({ feedback: 'Nice work' });

@@ -38,3 +38,107 @@
 .animate-fadeIn {
   animation: fadeIn 0.3s ease-out forwards;
 }
+
+/*
+ * Essay feedback, rendered from the model's markdown (src/app/essay/[id]).
+ * Tailwind's reset strips heading sizes, list markers and paragraph spacing,
+ * so without these rules a review reads as one undifferentiated block.
+ */
+.feedback-prose {
+  @apply text-gray-800 text-[0.9375rem] leading-relaxed;
+}
+
+.feedback-prose > :first-child {
+  @apply mt-0;
+}
+
+.feedback-prose > :last-child {
+  @apply mb-0;
+}
+
+.feedback-prose h1,
+.feedback-prose h2,
+.feedback-prose h3,
+.feedback-prose h4 {
+  @apply font-semibold text-gray-900 leading-snug;
+}
+
+.feedback-prose h1 {
+  @apply text-xl mt-8 mb-3;
+}
+
+.feedback-prose h2 {
+  @apply text-lg mt-8 mb-2;
+}
+
+.feedback-prose h3 {
+  @apply text-base mt-6 mb-2;
+}
+
+.feedback-prose h4 {
+  @apply text-[0.9375rem] mt-5 mb-1;
+}
+
+.feedback-prose p {
+  @apply my-3;
+}
+
+.feedback-prose ul,
+.feedback-prose ol {
+  @apply my-3 pl-6;
+}
+
+.feedback-prose ul {
+  @apply list-disc;
+}
+
+.feedback-prose ol {
+  @apply list-decimal;
+}
+
+.feedback-prose li {
+  @apply my-1.5 pl-1;
+}
+
+.feedback-prose li::marker {
+  @apply text-gray-500;
+}
+
+.feedback-prose li > p,
+.feedback-prose li > ul,
+.feedback-prose li > ol {
+  @apply my-1.5;
+}
+
+.feedback-prose strong {
+  @apply font-semibold text-gray-900;
+}
+
+.feedback-prose hr {
+  @apply my-6 border-t border-blue-200;
+}
+
+.feedback-prose blockquote {
+  @apply my-4 border-l-4 border-primary-300 pl-4 italic text-gray-700;
+}
+
+.feedback-prose a {
+  @apply text-primary-700 underline;
+}
+
+.feedback-prose code {
+  @apply rounded bg-white/70 px-1 py-0.5 text-[0.875em];
+}
+
+.feedback-prose table {
+  @apply my-4 w-full border-collapse text-left;
+}
+
+.feedback-prose th,
+.feedback-prose td {
+  @apply border border-blue-200 px-3 py-2 align-top;
+}
+
+.feedback-prose th {
+  @apply font-semibold text-gray-900;
+}
