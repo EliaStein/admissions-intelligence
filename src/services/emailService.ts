@@ -1,27 +1,25 @@
 import 'server-only';
-import sgMail from '@sendgrid/mail';
-import { marked } from 'marked';
+import { Resend } from 'resend';
 import { ConfigService, CONFIG_KEYS } from './configService';
+import { renderEssayFeedbackEmail } from './emailTemplates/essayFeedbackEmail';
 
-export interface EmailTemplateData {
-  student_name: string;
-  essay_type: string;
-  feedback: string;
-}
+// Must be an address on a domain verified in Resend (admissionsintelligence.ai).
+export const EMAIL_FROM_ADDRESS = 'info@admissionsintelligence.ai';
+export const EMAIL_FROM = `Admissions Intelligence <${EMAIL_FROM_ADDRESS}>`;
 
 export class EmailService {
-  private static isInitialized = false;
+  private static client: Resend | null = null;
 
-  private static async initialize(): Promise<void> {
-    if (this.isInitialized) return;
+  private static async getClient(): Promise<Resend> {
+    if (this.client) return this.client;
 
-    const apiKey = await ConfigService.getConfigValue(CONFIG_KEYS.SENDGRID_API_KEY);
+    const apiKey = await ConfigService.getConfigValue(CONFIG_KEYS.RESEND_API_KEY);
     if (!apiKey) {
-      throw new Error('SendGrid API key not found in configuration');
+      throw new Error('Resend API key not found in configuration');
     }
 
-    sgMail.setApiKey(apiKey);
-    this.isInitialized = true;
+    this.client = new Resend(apiKey);
+    return this.client;
   }
 
   public static async sendEssayFeedbackEmail(
@@ -31,31 +29,30 @@ export class EmailService {
     feedback: string
   ): Promise<void> {
     try {
-      await this.initialize();
+      const client = await this.getClient();
+      const { subject, html, text } = renderEssayFeedbackEmail({
+        studentName,
+        essayType,
+        feedbackMarkdown: feedback,
+      });
 
-      const templateId = await ConfigService.getConfigValue(CONFIG_KEYS.SENDGRID_TEMPLATE_ID);
-      if (!templateId) {
-        throw new Error('SendGrid template ID not found in configuration');
+      // The SDK reports API failures (bad key, unverified domain, rate limit)
+      // in `error` instead of throwing; only network failures throw.
+      const { error } = await client.emails.send({
+        from: EMAIL_FROM,
+        to: [toEmail],
+        replyTo: EMAIL_FROM_ADDRESS,
+        subject,
+        html,
+        text,
+      });
+
+      if (error) {
+        throw new Error(`Resend rejected the email (${error.name}): ${error.message}`);
       }
-
-      const feedbackHtml = await marked(feedback);
-
-      const msg = {
-        to: toEmail,
-        from: 'info@admissionsintelligence.ai',
-        templateId: templateId,
-        dynamicTemplateData: {
-          student_name: studentName,
-          essay_type: essayType,
-          feedback: feedbackHtml
-        }
-      };
-      await sgMail.send(msg);
     } catch (error) {
       console.error('Error sending essay feedback email:', error);
-      console.error(JSON.stringify(error));
-      throw new Error('Failed to send essay feedback email');
+      throw new Error('Failed to send essay feedback email', { cause: error });
     }
   }
-
 }
