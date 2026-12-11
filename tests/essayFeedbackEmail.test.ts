@@ -28,6 +28,15 @@ describe('renderEssayFeedbackEmail', () => {
     expect(html).toContain('Admissions Intelligence Team');
   });
 
+  it('shrinks the paddings on phone-width screens', () => {
+    const { html } = renderEssayFeedbackEmail(base);
+
+    expect(html).toContain('@media only screen and (max-width: 480px)');
+    for (const className of ['ai-outer', 'ai-card', 'ai-feedback']) {
+      expect(html).toContain(`class="${className}"`);
+    }
+  });
+
   it('escapes the student name and essay type', () => {
     const { html } = renderEssayFeedbackEmail({
       ...base,

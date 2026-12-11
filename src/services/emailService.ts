@@ -4,8 +4,8 @@ import { ConfigService, CONFIG_KEYS } from './configService';
 import { renderEssayFeedbackEmail } from './emailTemplates/essayFeedbackEmail';
 
 // Must be an address on a domain verified in Resend (admissionsintelligence.ai).
-export const EMAIL_FROM_ADDRESS = 'info@admissionsintelligence.ai';
-export const EMAIL_FROM = `Admissions Intelligence <${EMAIL_FROM_ADDRESS}>`;
+const EMAIL_FROM_ADDRESS = 'info@admissionsintelligence.ai';
+const EMAIL_FROM = `Admissions Intelligence <${EMAIL_FROM_ADDRESS}>`;
 
 export class EmailService {
   private static client: Resend | null = null;

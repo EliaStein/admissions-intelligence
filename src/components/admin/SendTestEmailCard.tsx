@@ -25,10 +25,11 @@ export function SendTestEmailCard() {
         method: 'POST',
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
-      const body = await response.json();
+      // A gateway timeout comes back as HTML, not JSON.
+      const body = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(body.reason || body.error || 'Test email failed');
+        throw new Error(body.reason || body.error || `Test email failed (HTTP ${response.status})`);
       }
       setStatus({ kind: 'sent', sentTo: body.sentTo });
     } catch (error) {
