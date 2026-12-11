@@ -1,5 +1,6 @@
 import { getAdminClient } from '../lib/supabase-admin-client';
 import { ViralLoopsService } from './viralLoopsService';
+import { FREE_SIGNUP_CREDITS } from '../config/products';
 
 export interface CreateUserRequest {
   email: string;
@@ -64,7 +65,7 @@ export class UserService {
           last_name: lastName,
           role: userType || 'student', // Use userType or default to 'student'
           is_active: true,
-          credits: 1,
+          credits: FREE_SIGNUP_CREDITS,
           referral_code_used: referralCode || null
         })
         .select()

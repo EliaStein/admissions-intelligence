@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { supabaseUrl, supabaseAnonKey } from '@/config/supabase'
 import { getAdminClient } from '@/lib/supabase-admin-client'
 import { ViralLoopsService } from '@/services/viralLoopsService'
+import { FREE_SIGNUP_CREDITS } from '@/config/products'
 
 export async function POST(request: NextRequest) {
   console.log('🔥 GOOGLE CALLBACK ENDPOINT HIT!');
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
           last_name: lastName,
           role: userType || 'student', // Use provided userType or default to 'student'
           is_active: true,
-          credits: 0,
+          credits: FREE_SIGNUP_CREDITS,
           referral_code_used: referralCode || null
         });
 
