@@ -131,4 +131,21 @@ describe('POST /api/essays — credits & duplicates', () => {
       'Refund: feedback generation failed (unexpected error)'
     );
   });
+
+  it('does not send the failure reason to the browser', async () => {
+    const { FeedbackGenerationError } = await import('@/services/feedbackError');
+    (AIService.processAIFeedbackRequest as Mock).mockRejectedValue(
+      new FeedbackGenerationError('missing ANTHROPIC_API_KEY env var')
+    );
+    const res = await POST(makeReq({ essay: { ...baseEssay }, word_count: 500 }));
+    expect(res.status).toBe(500);
+    const body = JSON.stringify(await res.json());
+    expect(body).not.toMatch(/anthropic|api_key|reason/i);
+    // ...but the ledger still gets it.
+    expect(CreditService.addCredits).toHaveBeenCalledWith(
+      'user-1',
+      1,
+      'Refund: feedback generation failed (missing anthropic_api_key env var)'
+    );
+  });
 });

@@ -167,8 +167,10 @@ export async function POST(request: NextRequest) {
         // are gone within a day; without it a failure can't be diagnosed later.
         const reason = describeFeedbackFailure(aiError);
         await CreditService.addCredits(userId, 1, `Refund: feedback generation failed (${reason})`); // refund
+        // The error object stays on the server: it now carries the failure
+        // reason (e.g. a missing key), which is not the browser's business.
         return NextResponse.json(
-          { error: 'Failed to save essay', details: aiError },
+          { error: 'Failed to generate feedback' },
           { status: 500 }
         );
       }

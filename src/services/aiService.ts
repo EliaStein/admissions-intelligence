@@ -10,19 +10,22 @@ import { FeedbackGenerationError, describeProviderError } from './feedbackError'
 // at a few cents a review the price gap to the smaller model doesn't matter.
 export const FEEDBACK_MODEL = 'claude-sonnet-5-5';
 
-// Thinking is always on for this model; effort sets how much. `medium` keeps a
-// review inside one web request. Raise it only after measuring request time.
+// Thinking is always on for this model; effort sets how much. Measured on a
+// full-length essay (2026-12-11): `medium` took 15-18s and `low` was no
+// faster, because the time goes to writing the ~750-word review. Anything
+// higher has to fit the deadline below, so measure before raising it.
 const FEEDBACK_EFFORT = 'medium';
 
 // A ceiling, not a target: the prompt asks for under 750 words. Thinking
 // counts toward this number, so a tight cap would cut reviews off mid-sentence.
 const MAX_OUTPUT_TOKENS = 16000;
 
-// The route consumes the credit before calling the model and refunds it in a
-// catch block. If the hosting platform kills the request first, that catch
-// never runs and the student loses the credit. So fail on our own clock, and
-// don't retry: one slow attempt plus a retry would outlast the request.
-const REQUEST_TIMEOUT_MS = 45_000;
+// Netlify cuts a request off with a 504 after 30 seconds (measured on this
+// site, 2026-12-11). The route consumes the credit before calling the model
+// and refunds it in a catch block, so a request that is cut off would leave
+// the student charged with an error page. The whole call, retries included,
+// therefore gives up at 24s: that leaves time to refund and answer cleanly.
+const FEEDBACK_DEADLINE_MS = 24_000;
 
 export class AIService {
 
@@ -34,11 +37,9 @@ export class AIService {
     const apiKey = await ConfigService.getConfigValue(CONFIG_KEYS.ANTHROPIC_API_KEY);
     if (!apiKey) throw new FeedbackGenerationError('missing ANTHROPIC_API_KEY env var');
 
-    return this.anthropicClient = new Anthropic({
-      apiKey,
-      timeout: REQUEST_TIMEOUT_MS,
-      maxRetries: 0,
-    });
+    // Retries (the SDK default, for overloads and dropped connections) are
+    // safe because the deadline below bounds the total, not each attempt.
+    return this.anthropicClient = new Anthropic({ apiKey, timeout: FEEDBACK_DEADLINE_MS });
   }
 
   private static constructSystemPrompt(isPersonalStatement: boolean, maxWordCount: number | null): string {
@@ -73,7 +74,7 @@ export class AIService {
         // the model Anthropic recommends instead of returning nothing.
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
-      });
+      }, { signal: AbortSignal.timeout(FEEDBACK_DEADLINE_MS) });
     } catch (error) {
       console.error('Anthropic API error:', error);
       throw new FeedbackGenerationError(describeProviderError(error));

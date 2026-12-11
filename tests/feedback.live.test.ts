@@ -36,7 +36,7 @@ describe.skipIf(!live)('live review from the model', () => {
       expect(feedback).toMatch(/Overall Verdict/i);
       expect(feedback).toMatch(/Priority Improvements/i);
       expect(AIService.countWords(feedback)).toBeLessThan(1000);
-      expect(seconds).toBeLessThan(40);
+      expect(seconds).toBeLessThan(24);
     },
     60_000
   );

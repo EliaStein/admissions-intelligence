@@ -94,6 +94,21 @@ describe('AIService.generateFeedback — failures carry a reason', () => {
     expect(await reasonOf(generate())).toBe('anthropic no-response apiconnectiontimeouterror');
   });
 
+  it('puts one overall deadline on the call so retries cannot outlast the request', async () => {
+    useFakeClient();
+    create.mockResolvedValue(reply());
+    await generate();
+    const options = create.mock.calls[0][1];
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+    expect(options.signal.aborted).toBe(false);
+  });
+
+  it('reports hitting that deadline', async () => {
+    useFakeClient();
+    create.mockRejectedValue(new Anthropic.APIUserAbortError());
+    expect(await reasonOf(generate())).toBe('anthropic no-response apiuseraborterror');
+  });
+
   it('treats a safety decline as a failure, not as feedback', async () => {
     useFakeClient();
     create.mockResolvedValue(reply({ stop_reason: 'refusal', stop_details: { type: 'refusal', category: 'general_harms' }, content: [] }));
