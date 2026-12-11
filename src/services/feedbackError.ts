@@ -30,13 +30,14 @@ function sanitizeReason(reason: string): string {
   return clean || 'unknown';
 }
 
-/** Reason for an error thrown by the OpenAI SDK: HTTP status plus the
- * provider's machine-readable code (e.g. "openai 429 insufficient_quota"). */
-export function describeOpenAIError(error: unknown): string {
-  const e = (error ?? {}) as { status?: unknown; code?: unknown; type?: unknown; name?: unknown };
+/** Reason for an error thrown by the model provider's SDK: HTTP status plus
+ * the provider's machine-readable error type (e.g. "anthropic 401
+ * authentication_error", "anthropic no-response apiconnectiontimeouterror"). */
+export function describeProviderError(error: unknown): string {
+  const e = (error ?? {}) as { status?: unknown; type?: unknown; code?: unknown; name?: unknown };
   const status = typeof e.status === 'number' ? String(e.status) : 'no-response';
-  const code = [e.code, e.type, e.name].find((v): v is string => typeof v === 'string' && v.length > 0);
-  return sanitizeReason(`openai ${status} ${code ?? 'unknown'}`);
+  const code = [e.type, e.code, e.name].find((v): v is string => typeof v === 'string' && v.length > 0);
+  return sanitizeReason(`anthropic ${status} ${code ?? 'unknown'}`);
 }
 
 /** Reason for whatever the feedback step threw, for the refund ledger row. */

@@ -9,7 +9,7 @@ AI-powered feedback on college application essays, trained by former admission o
 - **Next.js 16** (App Router) + **React 19** + **TypeScript**
 - **Tailwind CSS 4**
 - **Supabase** — auth, Postgres, row-level security
-- **OpenAI** — feedback generation
+- **Anthropic (Claude)** — feedback generation
 - **Stripe** — credit purchases (checkout + webhooks)
 - **SendGrid** — feedback delivery email
 - **Viral Loops** — referral rewards
@@ -40,6 +40,7 @@ Requires Node ≥ 18.18.
 | `npm run lint` | Run ESLint (flat config) |
 | `npm test` | Run the Vitest suite |
 | `npm run test:watch` | Run tests in watch mode |
+| `npm run smoke:feedback` | Send one invented essay to the model and print the review and how long it took. Needs `ANTHROPIC_API_KEY` in `.env.local`; costs a few cents |
 | `npm run stripe:dev` | Forward Stripe webhooks to the local server |
 | `npm run stripe:emit` | Emit a test `checkout.session.completed` event |
 
@@ -50,7 +51,7 @@ Set these in `.env.local` (and in the Netlify dashboard for deploys):
 | Variable | Purpose |
 | --- | --- |
 | `VIRAL_LOOPS_API_TOKEN` | Viral Loops referral campaign API |
-| `OPENAI_API_KEY` | Essay feedback generation |
+| `ANTHROPIC_API_KEY` | Essay feedback generation (Claude) |
 | `SENDGRID_API_KEY` | Feedback delivery email |
 | `CRM_API_BASE_URL` | Base URL of the CRM app (e.g. `https://crm.example.com`) — school/essay-prompt data is read from its public `/api/schools/*` endpoints. Falls back to this app's own `schools`/`essay_prompts` tables for any school the CRM doesn't have yet. |
 
@@ -66,7 +67,7 @@ src/
   hooks/           React hooks (auth, credits, schools)
   lib/             server helpers (admin client, api auth, admin guard)
   services/        business logic (credits, essays, AI, email, referrals)
-  prompts/         OpenAI prompt templates
+  prompts/         feedback prompt templates
   config/          product/credit package config
   types/           domain + generated Supabase types
 supabase/

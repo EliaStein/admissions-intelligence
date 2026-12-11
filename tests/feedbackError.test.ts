@@ -2,39 +2,39 @@ import { describe, it, expect } from 'vitest';
 import {
   FeedbackGenerationError,
   describeFeedbackFailure,
-  describeOpenAIError,
+  describeProviderError,
 } from '@/services/feedbackError';
 
-describe('describeOpenAIError', () => {
+describe('describeProviderError', () => {
   it('reports the HTTP status and provider code', () => {
-    expect(describeOpenAIError({ status: 429, code: 'insufficient_quota' })).toBe(
-      'openai 429 insufficient_quota'
+    expect(describeProviderError({ status: 429, type: 'rate_limit_error' })).toBe(
+      'anthropic 429 rate_limit_error'
     );
-    expect(describeOpenAIError({ status: 401, code: 'invalid_api_key' })).toBe(
-      'openai 401 invalid_api_key'
+    expect(describeProviderError({ status: 401, type: 'authentication_error' })).toBe(
+      'anthropic 401 authentication_error'
     );
   });
 
   it('never includes the provider message, which can echo part of the key', () => {
-    const reason = describeOpenAIError({
+    const reason = describeProviderError({
       status: 401,
-      code: 'invalid_api_key',
-      message: 'Incorrect API key provided: sk-proj-abc123',
+      type: 'authentication_error',
+      message: 'invalid x-api-key: sk-ant-abc123',
     });
     expect(reason).not.toContain('sk-');
     expect(reason).not.toContain('abc123');
   });
 
   it('copes with errors that carry no status or code', () => {
-    expect(describeOpenAIError(new Error('socket hang up'))).toBe('openai no-response error');
-    expect(describeOpenAIError(undefined)).toBe('openai no-response unknown');
+    expect(describeProviderError(new Error('socket hang up'))).toBe('anthropic no-response error');
+    expect(describeProviderError(undefined)).toBe('anthropic no-response unknown');
   });
 });
 
 describe('describeFeedbackFailure', () => {
   it('uses the reason carried by a FeedbackGenerationError', () => {
-    expect(describeFeedbackFailure(new FeedbackGenerationError('openai 429 insufficient_quota'))).toBe(
-      'openai 429 insufficient_quota'
+    expect(describeFeedbackFailure(new FeedbackGenerationError('anthropic 402 billing_error'))).toBe(
+      'anthropic 402 billing_error'
     );
   });
 

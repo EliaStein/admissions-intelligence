@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "smoke:feedback": "RUN_LIVE_FEEDBACK=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/feedback.live.test.ts",
     "stripe:dev": "stripe listen --forward-to localhost:3000/api/stripe/webhook",
     "stripe:emit": "stripe trigger checkout.session.completed"
   },
@@ -16,6 +17,7 @@
     "node": ">=20.9.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@api/viral-loops-docs": "file:.api/apis/viral-loops-docs",
     "@sendgrid/mail": "^8.1.5",
     "@stripe/stripe-js": "^8.7.0",
@@ -27,7 +29,6 @@
     "mammoth": "^1.9.1",
     "marked": "^17.0.1",
     "next": "^16.1.6",
-    "openai": "^6.17.0",
     "papaparse": "^5.5.3",
     "pdfjs-dist": "^5.3.31",
     "react": "^19.2.4",

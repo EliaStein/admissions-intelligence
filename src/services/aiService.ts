@@ -1,23 +1,43 @@
 import 'server-only';
 
-import OpenAI from 'openai';
+import Anthropic from '@anthropic-ai/sdk';
 import { CONFIG_KEYS, ConfigService } from './configService';
 import { API_PERSONAL_STATEMENT_AND_RULES_PROMPT, CAPS_FEEDBACK_PROMPT, SUPPLEMENTAL_FEEDBACK_PROMPT } from '../prompts/aiService.prompt';
 import { AiFeedbackRequest, AiFeedbackResponse } from '../types/aiService';
-import { FeedbackGenerationError, describeOpenAIError } from './feedbackError';
+import { FeedbackGenerationError, describeProviderError } from './feedbackError';
+
+// The review is the product and volume is tiny, so this is chosen on quality:
+// at a few cents a review the price gap to the smaller model doesn't matter.
+export const FEEDBACK_MODEL = 'claude-sonnet-5-5';
+
+// Thinking is always on for this model; effort sets how much. `medium` keeps a
+// review inside one web request. Raise it only after measuring request time.
+const FEEDBACK_EFFORT = 'medium';
+
+// A ceiling, not a target: the prompt asks for under 750 words. Thinking
+// counts toward this number, so a tight cap would cut reviews off mid-sentence.
+const MAX_OUTPUT_TOKENS = 16000;
+
+// The route consumes the credit before calling the model and refunds it in a
+// catch block. If the hosting platform kills the request first, that catch
+// never runs and the student loses the credit. So fail on our own clock, and
+// don't retry: one slow attempt plus a retry would outlast the request.
+const REQUEST_TIMEOUT_MS = 45_000;
 
 export class AIService {
 
-  private static openaiClient: OpenAI | null = null;
+  private static anthropicClient: Anthropic | null = null;
 
-  private static async getOpenAIClient(): Promise<OpenAI> {
-    if (this.openaiClient) return this.openaiClient;
+  private static async getClient(): Promise<Anthropic> {
+    if (this.anthropicClient) return this.anthropicClient;
 
-    const openAIKey = await ConfigService.getConfigValue(CONFIG_KEYS.OPEN_AI_KEY);
-    if (!openAIKey) throw new FeedbackGenerationError('missing OPEN_AI_KEY env var');
+    const apiKey = await ConfigService.getConfigValue(CONFIG_KEYS.ANTHROPIC_API_KEY);
+    if (!apiKey) throw new FeedbackGenerationError('missing ANTHROPIC_API_KEY env var');
 
-    return this.openaiClient = new OpenAI({
-      apiKey: openAIKey,
+    return this.anthropicClient = new Anthropic({
+      apiKey,
+      timeout: REQUEST_TIMEOUT_MS,
+      maxRetries: 0,
     });
   }
 
@@ -37,26 +57,46 @@ export class AIService {
     wordCount: number,
     maxWordCount: number | null
   ): Promise<string> {
-    const openai = await this.getOpenAIClient();
+    const client = await this.getClient();
     const systemPrompt = this.constructSystemPrompt(isPersonalStatement, maxWordCount);
     const userContent = `${essayPrompt}\n\n---\n\nessay content (word count = ${wordCount} words):\n${essayContent}`;
 
+    let response: Anthropic.Beta.BetaMessage;
     try {
-      const completion = await openai.chat.completions.create({
-        model: "gpt-4.1-mini",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userContent }
-        ],
-        max_tokens: 1500,
-        temperature: 0.7,
+      response = await client.beta.messages.create({
+        model: FEEDBACK_MODEL,
+        max_tokens: MAX_OUTPUT_TOKENS,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userContent }],
+        output_config: { effort: FEEDBACK_EFFORT },
+        // If a safety classifier declines the request, let the API retry it on
+        // the model Anthropic recommends instead of returning nothing.
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
       });
-
-      return completion.choices[0]?.message?.content || "Unable to generate feedback at this time.";
     } catch (error) {
-      console.error('OpenAI API error:', error);
-      throw new FeedbackGenerationError(describeOpenAIError(error));
+      console.error('Anthropic API error:', error);
+      throw new FeedbackGenerationError(describeProviderError(error));
     }
+
+    // A decline is a normal 200 response, so it has to be checked for
+    // explicitly; an essay on a sensitive topic can trigger one.
+    if (response.stop_reason === 'refusal') {
+      const category = response.stop_details?.category ?? 'uncategorized';
+      throw new FeedbackGenerationError(`anthropic refusal ${category}`);
+    }
+    if (response.stop_reason === 'max_tokens') {
+      throw new FeedbackGenerationError('anthropic max_tokens');
+    }
+
+    const feedback = response.content
+      .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === 'text')
+      .map(block => block.text)
+      .join('')
+      .trim();
+
+    if (!feedback) throw new FeedbackGenerationError('anthropic empty response');
+    return feedback;
   }
 
   public static validateEssayRequest(body: AiFeedbackRequest): { isValid: boolean; error?: string } {
