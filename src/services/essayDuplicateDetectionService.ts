@@ -1,4 +1,5 @@
 import { getAdminClient } from '../lib/supabase-admin-client';
+import { ADVISING_PARTNER_NAME, advisingCallUrl } from '../config/advising';
 
 export interface DuplicateCheckResult {
   isDuplicate: boolean;
@@ -59,8 +60,8 @@ export class EssayDuplicateDetectionService {
 
 If you're looking for deeper guidance or feel stuck, we'd love to help you move forward.
 
-**Let's schedule a quick call to talk through it**
+**Book a free consultation with ${ADVISING_PARTNER_NAME} to talk through it**
 
-Link: [Book a time](http://calendly.com/Zach-endeavorcollegecounseling)`;
+Link: [Book a time](${advisingCallUrl('duplicate-submission')})`;
   }
 }

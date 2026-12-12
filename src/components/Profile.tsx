@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { ReferralModal } from './ReferralModal';
 import { UserFetch } from '../app/utils/user-fetch';
 import { ActionPersistenceService } from '../services/actionPersistenceService';
+import { ADVISING_PARTNER_NAME, advisingCallUrl } from '@/config/advising';
 
 function PaymentSuccessHandler({ onPaymentSuccess }: { onPaymentSuccess: () => void }) {
   const searchParams = useSearchParams();
@@ -415,14 +416,15 @@ function ProfileComponent() {
         </div>
       </div>
 
-      {/* Calendly Section */}
+      {/* Book-a-call section */}
       <div className="bg-white rounded-lg shadow-md p-6 mb-8">
         <div className="text-center">
           <h2 className="text-2xl font-bold text-gray-900 mb-4">Want to get more personalized support with your application?</h2>
           <p className="text-gray-600 mb-4">
-            Set up a time with our partners at Endeavor College Consulting          </p>
+            Book a free consultation with our team at {ADVISING_PARTNER_NAME}
+          </p>
           <a
-            href="http://calendly.com/Zach-endeavorcollegecounseling"
+            href={advisingCallUrl('profile')}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium"
