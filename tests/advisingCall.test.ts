@@ -83,8 +83,8 @@ describe('DuplicateSubmissionModal', () => {
     const html = render(await duplicateMessage());
 
     expect(html).toContain('multiple submissions');
-    // These two lines were silently dropped before: the modal searched for
-    // wording the server never sent.
+    // This line was silently dropped before: the modal searched for "If you
+    // are looking", and the server sends "If you're looking".
     expect(html).toContain('deeper guidance');
     expect(html).toContain(`Book a free consultation with ${ADVISING_PARTNER_NAME}`);
     expect(html).not.toContain('**');
