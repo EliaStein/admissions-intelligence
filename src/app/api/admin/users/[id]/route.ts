@@ -162,16 +162,52 @@ export async function DELETE(
       );
     }
 
-    // Delete the user (this will cascade to related records due to foreign key constraints)
+    // An admin's login is referenced by the admins table, so it cannot be
+    // removed here; say so before anything is deleted.
+    const { data: adminRow, error: adminLookupError } = await supaAdmin
+      .from('admins')
+      .select('id')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (adminLookupError) {
+      console.error('Error checking admin status before delete:', adminLookupError);
+      return NextResponse.json(
+        { error: 'Failed to delete user' },
+        { status: 500 }
+      );
+    }
+    if (adminRow) {
+      return NextResponse.json(
+        { error: 'This account is an admin. Remove its admin access before deleting it.' },
+        { status: 400 }
+      );
+    }
+
+    // Remove the login first. Deleting only the profile row leaves an account
+    // that can still sign in, and a signed-in account with no profile is given
+    // a fresh one (with a free review) by ensureUserProfile, which would
+    // quietly undo the delete. If this step fails, nothing has changed yet.
+    const { error: authDeleteError } = await supaAdmin.auth.admin.deleteUser(userId);
+
+    if (authDeleteError && authDeleteError.status !== 404) {
+      console.error('Error deleting login:', authDeleteError);
+      return NextResponse.json(
+        { error: 'Failed to delete user' },
+        { status: 500 }
+      );
+    }
+
+    // Delete the profile (credit history goes with it via its foreign key)
     const { error: deleteError } = await supaAdmin
       .from('users')
       .delete()
       .eq('id', userId);
 
     if (deleteError) {
-      console.error('Error deleting user:', deleteError);
+      console.error('Error deleting user profile after login removal:', deleteError);
       return NextResponse.json(
-        { error: 'Failed to delete user' },
+        { error: 'The login was removed, but the profile could not be deleted. Try again.' },
         { status: 500 }
       );
     }
