@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Calendar, X } from 'lucide-react';
+import { advisingCallUrl } from '@/config/advising';
 
 interface DuplicateSubmissionModalProps {
   message: string;
@@ -19,15 +20,15 @@ export function DuplicateSubmissionModal({ message, submissionCount, isOpen, onC
 
   const lines = message.split('\n').filter(line => line.trim());
   const mainMessage = lines[0];
-  const encouragementStart = lines.findIndex(line => line.includes('If you are looking for deeper guidance'));
+  const encouragementStart = lines.findIndex(line => line.includes('deeper guidance'));
   const encouragementMessage = encouragementStart !== -1 ? lines[encouragementStart] : '';
-  const ctaStart = lines.findIndex(line => line.includes('Let\'s schedule'));
+  const ctaStart = lines.findIndex(line => line.startsWith('**'));
   const ctaMessage = ctaStart !== -1 ? lines[ctaStart].replace(/\*\*/g, '') : '';
   const linkStart = lines.findIndex(line => line.includes('Link:'));
   const linkLine = linkStart !== -1 ? lines[linkStart] : '';
   const linkMatch = linkLine.match(/\[([^\]]+)\]\(([^)]+)\)/);
   const linkText = linkMatch ? linkMatch[1] : 'Book a time';
-  const linkUrl = linkMatch ? linkMatch[2] : 'http://calendly.com/Zach-endeavorcollegecounseling';
+  const linkUrl = linkMatch ? linkMatch[2] : advisingCallUrl('duplicate-submission');
 
   return (
     <div
