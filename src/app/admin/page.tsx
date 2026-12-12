@@ -6,6 +6,7 @@ import { Users, BarChart3 } from 'lucide-react';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
+import { SendTestEmailCard } from '@/components/admin/SendTestEmailCard';
 
 export default function AdminDashboard() {
   return (
@@ -51,6 +52,9 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </Link>
+
+            {/* Email delivery check */}
+            <SendTestEmailCard />
           </div>
         </main>
 

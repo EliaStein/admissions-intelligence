@@ -11,7 +11,7 @@ AI-powered feedback on college application essays, trained by former admission o
 - **Supabase** — auth, Postgres, row-level security
 - **Anthropic (Claude)** — feedback generation
 - **Stripe** — credit purchases (checkout + webhooks)
-- **SendGrid** — feedback delivery email
+- **Resend** — feedback delivery email (HTML template lives in `src/services/emailTemplates/`)
 - **Viral Loops** — referral rewards
 - Deployed on **Netlify**
 
@@ -52,7 +52,7 @@ Set these in `.env.local` (and in the Netlify dashboard for deploys):
 | --- | --- |
 | `VIRAL_LOOPS_API_TOKEN` | Viral Loops referral campaign API |
 | `ANTHROPIC_API_KEY` | Essay feedback generation (Claude) |
-| `SENDGRID_API_KEY` | Feedback delivery email |
+| `RESEND_API_KEY` | Feedback delivery email, sent through [Resend](https://resend.com) from `info@admissionsintelligence.ai` (the domain must be verified in Resend). A "Sending access" key is enough. |
 | `CRM_API_BASE_URL` | Base URL of the CRM app (e.g. `https://crm.example.com`) — school/essay-prompt data is read from its public `/api/schools/*` endpoints. Falls back to this app's own `schools`/`essay_prompts` tables for any school the CRM doesn't have yet. |
 
 Supabase keys and Stripe secrets are read at runtime from the `config` table via the service role (see `src/services/configService.ts`).
