@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { CreditPackage, creditPackages } from '../../config/products';
 import { UserFetch } from '@/app/utils/user-fetch';
 import { useAnalytics } from '@/hooks/useAnalytics';
+import { LEGAL_ROUTES, REFUND_WINDOW_DAYS } from '@/config/legal';
 
 export default function PurchaseCreditsPage() {
   const { user, loading: authLoading } = useAuth();
@@ -305,6 +306,20 @@ export default function PurchaseCreditsPage() {
                     </h3>
                     <p className="text-gray-600">
                       We accept all major credit cards and debit cards through our secure Stripe payment processor.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                      Can I get a refund?
+                    </h3>
+                    <p className="text-gray-600">
+                      A purchase can be refunded within {REFUND_WINDOW_DAYS} days if you have not used any of its
+                      credits. See our{' '}
+                      <Link href={LEGAL_ROUTES.refunds} className="text-primary-600 hover:text-primary-700 underline">
+                        Refund Policy
+                      </Link>
+                      .
                     </p>
                   </div>
                 </div>

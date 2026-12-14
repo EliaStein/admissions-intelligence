@@ -1,4 +1,5 @@
 import { ANALYTICS_CONFIG } from '../config/analytics';
+import { currentConsent } from '../lib/consent';
 import type {
   AnalyticsEvent,
   EssaySubmissionEvent,
@@ -29,6 +30,9 @@ class AnalyticsService {
 
   init() {
     if (this.isInitialized) return;
+    // Google Analytics sets cookies, so it waits for the visitor's consent.
+    // CookieConsent calls init() again once consent is given.
+    if (!currentConsent().analytics) return;
 
     // Add Google Analytics script
     const script = document.createElement('script');

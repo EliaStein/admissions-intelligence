@@ -1,5 +1,6 @@
 export const ANALYTICS_CONFIG = {
   GA_TRACKING_ID: 'G-PN8V5HGCQ9',
+  GTM_CONTAINER_ID: 'GTM-PLNPF2QS',
 };
 
 export type AnalyticsEvent = {

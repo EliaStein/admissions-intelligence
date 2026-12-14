@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { Mail, Lock, Loader2, AlertCircle } from 'lucide-react';
 import { GoogleAuthButton } from './GoogleAuthButton';
+import { LegalConsentNote } from '../LegalConsentNote';
 
 interface LoginFormProps {
   onSuccess?: () => void;
@@ -67,6 +68,8 @@ export function LoginForm({ onSuccess, onForgotPassword }: LoginFormProps) {
         mode="signin"
         onError={setError}
       />
+
+      <LegalConsentNote />
 
       {/* Divider */}
       <div className="relative">
