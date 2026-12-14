@@ -64,16 +64,18 @@ export const SERVICE_PROVIDERS: ServiceProvider[] = [
   {
     name: 'Google',
     purpose: 'Sign in with Google, and Google Analytics to measure site use',
-    receives: 'Pages viewed, buttons clicked, device and approximate location. Never essay text',
+    receives: 'Pages viewed, buttons clicked, the essay type and school you pick, device and approximate location. Never essay text',
   },
   {
     name: 'Meta',
-    purpose: 'Measures how our Facebook and Instagram ads perform',
-    receives: 'Page views and checkout events, tied to a cookie. Never essay text',
+    purpose: 'Measures how our Facebook and Instagram ads perform, only if you accept all cookies',
+    receives:
+      'Page views, button clicks and checkout steps, and a scrambled copy of the name and email you type into forms, which Meta uses to match the visit to an account. Never essay text',
   },
   {
     name: 'Viral Loops',
     purpose: 'Runs the referral program',
-    receives: 'Your name, email and referral code, if you sign up through a referral link or share one',
+    receives:
+      'Your name, email and referral code if you sign up through a referral link. Its referral tool loads on every page, so it also sees your IP address',
   },
 ];

@@ -16,11 +16,20 @@ vi.mock('@/components/auth/GoogleAuthButton', () => ({
 }));
 vi.mock('@/services/authService', () => ({ authService: {} }));
 vi.mock('@/hooks/useAnalytics', () => ({ useAnalytics: () => new Proxy({}, { get: () => () => {} }) }));
+// The purchase page as a signed-in user sees it.
+vi.mock('@/hooks/useAuth', () => ({
+  useAuth: () => ({ user: { id: 'user-1', email: 's@example.com' }, loading: false }),
+}));
+vi.mock('@/components/ProtectedRoute', () => ({
+  ProtectedRoute: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
+}));
+vi.mock('@/app/utils/user-fetch', () => ({ UserFetch: { get: async () => ({ credits: 0 }), post: async () => ({}) } }));
 
 import PrivacyPage from '@/app/privacy/page';
 import TermsPage from '@/app/terms/page';
 import RefundsPage from '@/app/refunds/page';
 import sitemap from '@/app/sitemap';
+import PurchaseCreditsPage from '@/app/purchase-credits/page';
 import { Footer } from '@/components/Footer';
 import { LegalConsentNote } from '@/components/LegalConsentNote';
 import { CreateAccountForm } from '@/components/auth/CreateAccountForm';
@@ -90,6 +99,19 @@ describe('privacy policy', () => {
     expect(body).toContain('We do not share your essays with colleges, schools or counselors.');
   });
 
+  it('says the Meta pixel is opt-in and what it can collect', () => {
+    const body = text(privacy);
+    expect(body).toContain('only if you accept all cookies');
+    expect(body).toContain('a scrambled copy of the name and email you type into forms');
+    expect(body).toContain('It is off everywhere unless you choose “Accept all”.');
+  });
+
+  it('explains the cookie choices and how to change them', () => {
+    expect(privacy).toContain('<h2 id="cookies">Cookies and tracking</h2>');
+    expect(privacy).toContain('>Cookie settings</button>');
+    expect(text(privacy)).toContain('Global Privacy Control');
+  });
+
   it('says what goes to the AI provider', () => {
     expect(text(privacy)).toContain('we send Anthropic the text of your essay and the essay prompt');
   });
@@ -108,6 +130,7 @@ describe('vendor list matches the code', () => {
   const pkg = JSON.parse(source('package.json')) as { dependencies: Record<string, string> };
   const deps = Object.keys(pkg.dependencies);
   const layout = source('src/app/layout.tsx');
+  const loaders = source('src/lib/trackers.ts') + source('src/services/analyticsService.ts');
   const names = SERVICE_PROVIDERS.map(p => p.name);
 
   it.each([
@@ -124,8 +147,13 @@ describe('vendor list matches the code', () => {
     ['googletagmanager.com', 'Google'],
     ['viral-loops.com', 'Viral Loops'],
   ])('the %s script is loaded and %s is listed', (host, provider) => {
-    expect(layout).toContain(host);
+    expect(layout + loaders).toContain(host);
     expect(names).toContain(provider);
+  });
+
+  it('lists Meta, whose pixel is fired by the Tag Manager container', () => {
+    expect(loaders).toContain('gtm.js');
+    expect(names).toContain('Meta');
   });
 
   it('has no data-handling SDK installed that the policy does not name', () => {
@@ -183,11 +211,20 @@ describe('refund policy', () => {
     expect(body).toContain(`We reply within ${SUPPORT_REPLY_BUSINESS_DAYS} business days.`);
   });
 
-  it('is quoted with the same window on the purchase page', () => {
-    const purchase = source('src/app/purchase-credits/page.tsx');
+  it('is quoted with the same window on the purchase page a signed-in user sees', () => {
+    const purchase = render(PurchaseCreditsPage);
+    // The real page, past its sign-in gate and loading state.
+    expect(purchase).toContain('Purchase Credits');
     expect(purchase).toContain('Can I get a refund?');
-    expect(purchase).toContain('within {REFUND_WINDOW_DAYS} days of purchase');
-    expect(purchase).toContain('href={LEGAL_ROUTES.refunds}');
+    expect(text(purchase)).toContain(
+      `Unused credits can be refunded within ${REFUND_WINDOW_DAYS} days of purchase. See our Refund Policy .`
+    );
+    expect(purchase).toMatch(new RegExp(`<a href="${LEGAL_ROUTES.refunds}"[^>]*>Refund Policy</a>`));
+  });
+
+  it('says free and reward credits are not refundable and count as used first', () => {
+    expect(body).toContain('Free credits have no cash value and cannot be refunded.');
+    expect(body).toContain('we treat the free ones as the first ones you used');
   });
 });
 
@@ -195,6 +232,7 @@ describe('where the pages are linked from', () => {
   it('footer links to all three, from any page', () => {
     const footer = render(Footer);
     for (const href of Object.values(LEGAL_ROUTES)) expect(footer).toContain(`href="${href}"`);
+    expect(footer).toContain('>Cookie settings</button>');
     // In-page anchors only worked on the homepage.
     expect(footer).not.toMatch(/href="#/);
   });

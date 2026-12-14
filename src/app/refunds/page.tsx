@@ -72,8 +72,12 @@ export default function RefundsPage() {
         however long ago it happened.
       </p>
 
-      <h2>The free review</h2>
-      <p>Your first review is free, so there is nothing to refund for it.</p>
+      <h2>Free and reward credits</h2>
+      <p>
+        Your first review is free, and referral rewards are free credits too. Free credits have no cash value and
+        cannot be refunded. When we count your unused credits, we treat the free ones as the first ones you used, so
+        the credits left are the ones you paid for.
+      </p>
 
       <h2>How to ask</h2>
       <p>

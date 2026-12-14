@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalPage } from '@/components/LegalPage';
+import { CookieSettingsLink } from '@/components/CookieSettingsLink';
 import {
   ADULT_AGE,
   LEGAL_ENTITY,
@@ -64,8 +65,8 @@ export default function PrivacyPage() {
       <h3>How you use the site</h3>
       <p>
         Pages you visit, buttons you click, the type of essay and school you pick, your device and browser, and your
-        approximate location based on your IP address. This is collected with cookies. It never includes your essay
-        text.
+        approximate location based on your IP address. This is collected with cookies, which you control (see{' '}
+        <a href="#cookies">Cookies and tracking</a>). It never includes your essay text.
       </p>
       <h3>Referrals</h3>
       <p>
@@ -124,15 +125,29 @@ export default function PrivacyPage() {
         have to honor this policy.
       </p>
 
-      <h2>Cookies and tracking</h2>
+      <h2 id="cookies">Cookies and tracking</h2>
+      <p>The site asks for your choice the first time you visit. There are three kinds of storage:</p>
+      <ul>
+        <li>
+          <strong>Necessary.</strong> Storage in your browser that keeps you signed in, remembers your cookie choice,
+          and saves an essay you have started so you do not lose it. The referral tool also loads on every page.
+          These are always on.
+        </li>
+        <li>
+          <strong>Analytics.</strong> Google Analytics counts visits and shows us which pages work. In the EU, the
+          UK and the rest of Europe it stays off unless you accept. Elsewhere it is on until you choose “Necessary
+          only”.
+        </li>
+        <li>
+          <strong>Advertising.</strong> A Meta pixel measures our Facebook and Instagram ads. It is off everywhere
+          unless you choose “Accept all”. When it is on, Meta may also use what it learns to show you ads on its own
+          platforms.
+        </li>
+      </ul>
       <p>
-        We use Google Analytics to count visits and see which pages work, and a Meta pixel to measure our Facebook
-        and Instagram ads. Both set cookies. Meta may use what it learns to show you ads on its own platforms. We
-        also keep you signed in using storage in your browser.
-      </p>
-      <p>
-        You can block or clear cookies in your browser settings, and you can change what Meta and Google use for ads
-        in your account settings with each of them. The site still works with these cookies blocked.
+        Change your choice at any time with <CookieSettingsLink className="underline text-primary-700" /> here or at
+        the bottom of any page. If your browser sends a Global Privacy Control signal, analytics and advertising stay
+        off unless you turn them on. The site works the same either way.
       </p>
 
       <h2>How long we keep it</h2>

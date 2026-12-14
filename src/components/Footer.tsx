@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { GraduationCap, Mail } from 'lucide-react';
 import { LEGAL_ROUTES } from '@/config/legal';
+import { CookieSettingsLink } from '@/components/CookieSettingsLink';
 
 export function Footer() {
   return (
@@ -50,6 +51,7 @@ export function Footer() {
             <Link href={LEGAL_ROUTES.privacy} className="hover:text-primary-400 transition-colors">Privacy Policy</Link>
             <Link href={LEGAL_ROUTES.terms} className="hover:text-primary-400 transition-colors">Terms of Service</Link>
             <Link href={LEGAL_ROUTES.refunds} className="hover:text-primary-400 transition-colors">Refund Policy</Link>
+            <CookieSettingsLink className="hover:text-primary-400 transition-colors" />
           </nav>
           <p>&copy; {new Date().getFullYear()} (A)dmissions (I)ntelligence. All rights reserved.</p>
         </div>
