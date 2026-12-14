@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Mail, Lock, User, Loader2, AlertCircle } from 'lucide-react';
 import { authService } from '../../services/authService';
 import { GoogleAuthButton } from './GoogleAuthButton';
+import { LegalConsentNote } from '../LegalConsentNote';
 import { useAnalytics } from '../../hooks/useAnalytics';
 
 interface CreateAccountFormProps {
@@ -124,6 +125,8 @@ export function CreateAccountForm({ onSuccess }: CreateAccountFormProps) {
         userType={userType}
         onError={setError}
       />
+
+      <LegalConsentNote />
 
       {/* Divider */}
       <div className="relative">

@@ -1,5 +1,7 @@
 import React from 'react';
+import Link from 'next/link';
 import { GraduationCap, Mail } from 'lucide-react';
+import { LEGAL_ROUTES } from '@/config/legal';
 
 export function Footer() {
   return (
@@ -20,13 +22,13 @@ export function Footer() {
             <h3 className="text-lg font-semibold mb-4">Quick Links</h3>
             <ul className="space-y-2">
               <li>
-                <a href="#home" className="hover:text-primary-400 transition-colors">Home</a>
+                <Link href="/" className="hover:text-primary-400 transition-colors">Home</Link>
               </li>
               <li>
-                <a href="#features" className="hover:text-primary-400 transition-colors">Features</a>
+                <Link href="/#features" className="hover:text-primary-400 transition-colors">Features</Link>
               </li>
               <li>
-                <a href="#journey" className="hover:text-primary-400 transition-colors">Get Started</a>
+                <Link href="/essay-wizard" className="hover:text-primary-400 transition-colors">Get Started</Link>
               </li>
             </ul>
           </div>
@@ -44,6 +46,11 @@ export function Footer() {
         </div>
         
         <div className="border-t border-gray-800 mt-8 pt-8 text-center text-sm">
+          <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-6 gap-y-2 mb-4">
+            <Link href={LEGAL_ROUTES.privacy} className="hover:text-primary-400 transition-colors">Privacy Policy</Link>
+            <Link href={LEGAL_ROUTES.terms} className="hover:text-primary-400 transition-colors">Terms of Service</Link>
+            <Link href={LEGAL_ROUTES.refunds} className="hover:text-primary-400 transition-colors">Refund Policy</Link>
+          </nav>
           <p>&copy; {new Date().getFullYear()} (A)dmissions (I)ntelligence. All rights reserved.</p>
         </div>
       </div>

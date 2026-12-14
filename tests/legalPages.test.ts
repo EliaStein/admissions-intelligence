@@ -1,0 +1,236 @@
+import { describe, it, expect, vi } from 'vitest';
+import React from 'react';
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children }: { href: string; children: React.ReactNode }) =>
+    React.createElement('a', { href }, children),
+}));
+// The header needs a signed-in session and a router; the legal pages are
+// tested without it.
+vi.mock('@/components/Header', () => ({ Header: () => null }));
+vi.mock('@/components/auth/GoogleAuthButton', () => ({
+  GoogleAuthButton: () => React.createElement('button', null, 'Google'),
+}));
+vi.mock('@/services/authService', () => ({ authService: {} }));
+vi.mock('@/hooks/useAnalytics', () => ({ useAnalytics: () => new Proxy({}, { get: () => () => {} }) }));
+
+import PrivacyPage from '@/app/privacy/page';
+import TermsPage from '@/app/terms/page';
+import RefundsPage from '@/app/refunds/page';
+import sitemap from '@/app/sitemap';
+import { Footer } from '@/components/Footer';
+import { LegalConsentNote } from '@/components/LegalConsentNote';
+import { CreateAccountForm } from '@/components/auth/CreateAccountForm';
+import { LoginForm } from '@/components/auth/LoginForm';
+import { ADVISING_PARTNER_NAME } from '@/config/advising';
+import {
+  LEGAL_ENTITY,
+  LEGAL_LAST_UPDATED,
+  LEGAL_ROUTES,
+  LEGAL_STATE,
+  MIN_AGE,
+  PRIVACY_REQUEST_DAYS,
+  REFUND_WINDOW_DAYS,
+  REVIEW_PROBLEM_WINDOW_DAYS,
+  SERVICE_PROVIDERS,
+  SUPPORT_EMAIL,
+  SUPPORT_REPLY_BUSINESS_DAYS,
+} from '@/config/legal';
+
+const render = (component: React.FC) => renderToStaticMarkup(React.createElement(component));
+const source = (path: string) => readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8');
+// Rendered text with tags and React's comment markers removed.
+const text = (html: string) => html.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+const privacy = render(PrivacyPage);
+const terms = render(TermsPage);
+const refunds = render(RefundsPage);
+
+describe('every legal page', () => {
+  it.each([
+    ['privacy', privacy, 'Privacy Policy'],
+    ['terms', terms, 'Terms of Service'],
+    ['refunds', refunds, 'Refund Policy'],
+  ])('%s has its title, the date it was last updated, and a way to reach us', (_name, html, title) => {
+    expect(html).toContain(`<h1 class="text-3xl font-bold text-gray-900">${title}</h1>`);
+    expect(html).toContain(`Last updated ${LEGAL_LAST_UPDATED}`);
+    expect(html).toContain(`href="mailto:${SUPPORT_EMAIL}"`);
+  });
+
+  it.each([
+    ['privacy', privacy, [LEGAL_ROUTES.terms, LEGAL_ROUTES.refunds]],
+    ['terms', terms, [LEGAL_ROUTES.privacy, LEGAL_ROUTES.refunds]],
+    ['refunds', refunds, [LEGAL_ROUTES.privacy, LEGAL_ROUTES.terms]],
+  ])('%s links to the other two', (_name, html, others) => {
+    for (const href of others) expect(html).toContain(`href="${href}"`);
+  });
+});
+
+describe('privacy policy', () => {
+  it('names the company that runs the service', () => {
+    expect(text(privacy)).toContain(`run by ${LEGAL_ENTITY}, a ${LEGAL_STATE} company`);
+  });
+
+  it('lists every outside company that handles user data', () => {
+    expect(SERVICE_PROVIDERS.length).toBeGreaterThan(0);
+    for (const provider of SERVICE_PROVIDERS) {
+      expect(privacy).toContain(`<td>${provider.name}</td>`);
+      expect(text(privacy)).toContain(provider.purpose);
+    }
+  });
+
+  it('makes the promises the homepage FAQ relies on', () => {
+    const body = text(privacy);
+    expect(body).toContain('We do not sell your personal information.');
+    expect(body).toContain('We do not use your essays to train AI models.');
+    expect(body).toContain('We do not share your essays with colleges, schools or counselors.');
+  });
+
+  it('says what goes to the AI provider', () => {
+    expect(text(privacy)).toContain('we send Anthropic the text of your essay and the essay prompt');
+  });
+
+  it('states the age rules and the time to answer a request', () => {
+    const body = text(privacy);
+    expect(body).toContain(`not for children under ${MIN_AGE}`);
+    expect(body).toContain(`within ${PRIVACY_REQUEST_DAYS} days`);
+  });
+});
+
+// The privacy page is only true while its vendor list matches what the app
+// really uses. These checks fail when a vendor is added or removed in code
+// without the list changing.
+describe('vendor list matches the code', () => {
+  const pkg = JSON.parse(source('package.json')) as { dependencies: Record<string, string> };
+  const deps = Object.keys(pkg.dependencies);
+  const layout = source('src/app/layout.tsx');
+  const names = SERVICE_PROVIDERS.map(p => p.name);
+
+  it.each([
+    ['@anthropic-ai/sdk', 'Anthropic'],
+    ['stripe', 'Stripe'],
+    ['resend', 'Resend'],
+    ['@supabase/supabase-js', 'Supabase'],
+  ])('%s is installed and %s is listed', (dependency, provider) => {
+    expect(deps).toContain(dependency);
+    expect(names).toContain(provider);
+  });
+
+  it.each([
+    ['googletagmanager.com', 'Google'],
+    ['viral-loops.com', 'Viral Loops'],
+  ])('the %s script is loaded and %s is listed', (host, provider) => {
+    expect(layout).toContain(host);
+    expect(names).toContain(provider);
+  });
+
+  it('has no data-handling SDK installed that the policy does not name', () => {
+    const unlisted = deps.filter(d =>
+      /openai|sendgrid|mailgun|mailchimp|postmark|twilio|posthog|sentry|segment|mixpanel|amplitude|intercom|hotjar|logrocket|datadog/i.test(d)
+    );
+    expect(unlisted).toEqual([]);
+  });
+});
+
+describe('terms of service', () => {
+  const body = text(terms);
+
+  it('names the parties and the governing law', () => {
+    expect(body).toContain(`agreement between you and ${LEGAL_ENTITY}`);
+    expect(body).toContain(`governed by the laws of the State of ${LEGAL_STATE}`);
+  });
+
+  it('sets the minimum age and requires a parent for minors', () => {
+    expect(body).toContain(`You must be at least ${MIN_AGE} years old.`);
+    expect(body).toContain('you need a parent or guardian’s permission');
+  });
+
+  it('says reviews are AI-written advice with no admissions guarantee', () => {
+    expect(body).toContain('Reviews are written by an AI model, not by a person.');
+    expect(body).toContain('We do not guarantee admission to any college');
+  });
+
+  it('matches what the site promises about credits', () => {
+    expect(body).toContain('Each person gets one free review with a new account.');
+    expect(body).toContain('Credits do not expire.');
+    expect(source('src/components/Pricing.tsx')).toContain('Credits never expire');
+  });
+
+  it('keeps advising separate from what is sold here', () => {
+    expect(body).toContain(`The site links to ${ADVISING_PARTNER_NAME}`);
+  });
+});
+
+describe('refund policy', () => {
+  const body = text(refunds);
+
+  it('states the refund window for unused credits', () => {
+    expect(body).toContain(`Unused credits: full refund within ${REFUND_WINDOW_DAYS} days of purchase.`);
+    expect(body).toContain(`After ${REFUND_WINDOW_DAYS} days we do not refund credits, but they never expire`);
+  });
+
+  it('says a used credit is not refundable but a broken review is made right', () => {
+    expect(body).toContain('a used credit is not refundable');
+    expect(body).toContain('The credit goes back to your account automatically.');
+    expect(body).toContain(`Email us within ${REVIEW_PROBLEM_WINDOW_DAYS} days.`);
+  });
+
+  it('says how to ask and how fast we reply', () => {
+    expect(body).toContain(`We reply within ${SUPPORT_REPLY_BUSINESS_DAYS} business days.`);
+  });
+
+  it('is quoted with the same window on the purchase page', () => {
+    const purchase = source('src/app/purchase-credits/page.tsx');
+    expect(purchase).toContain('Can I get a refund?');
+    expect(purchase).toContain('within {REFUND_WINDOW_DAYS} days of purchase');
+    expect(purchase).toContain('href={LEGAL_ROUTES.refunds}');
+  });
+});
+
+describe('where the pages are linked from', () => {
+  it('footer links to all three, from any page', () => {
+    const footer = render(Footer);
+    for (const href of Object.values(LEGAL_ROUTES)) expect(footer).toContain(`href="${href}"`);
+    // In-page anchors only worked on the homepage.
+    expect(footer).not.toMatch(/href="#/);
+  });
+
+  it('the consent note links to the terms and the privacy policy', () => {
+    const note = render(LegalConsentNote);
+    expect(note).toContain(`href="${LEGAL_ROUTES.terms}"`);
+    expect(note).toContain(`href="${LEGAL_ROUTES.privacy}"`);
+    expect(text(note)).toContain('a parent or guardian must agree for you');
+  });
+
+  it.each([
+    ['sign-up form', CreateAccountForm],
+    ['sign-in form', LoginForm],
+  ])('the %s shows the consent note', (_name, form) => {
+    const html = render(form as React.FC);
+    expect(html).toContain(`href="${LEGAL_ROUTES.terms}"`);
+    expect(html).toContain(`href="${LEGAL_ROUTES.privacy}"`);
+  });
+
+  it('sitemap lists all three', () => {
+    const urls = sitemap().map(entry => entry.url);
+    for (const path of Object.values(LEGAL_ROUTES)) {
+      expect(urls).toContain(`https://admissionsintelligence.ai${path}`);
+    }
+  });
+});
+
+describe('homepage FAQ', () => {
+  const faq = source('src/components/FAQ.tsx');
+
+  it('no longer claims essays are never shared with anyone', () => {
+    expect(faq).not.toContain('never shared with others');
+  });
+
+  it('says the essay goes to an AI provider and points to the privacy policy', () => {
+    expect(faq).toContain('processed by our AI provider');
+    expect(faq).toContain('Our Privacy Policy lists everyone who handles your information.');
+  });
+});
