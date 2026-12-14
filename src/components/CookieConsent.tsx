@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   ACCEPT_ALL,
@@ -22,29 +22,51 @@ function applyConsent(consent: Consent) {
   if (consent.ads) loadTagManager();
 }
 
+// Whether the banner is showing. Kept outside React so the footer's "Cookie
+// settings" link can reopen it, and read with useSyncExternalStore so the
+// server render (always closed) and the first client render agree.
+let bannerOpen: boolean | null = null;
+const listeners = new Set<() => void>();
+
+function setBannerOpen(open: boolean) {
+  bannerOpen = open;
+  listeners.forEach(listener => listener());
+}
+
+function subscribe(listener: () => void) {
+  const reopen = () => setBannerOpen(true);
+  listeners.add(listener);
+  window.addEventListener(OPEN_COOKIE_SETTINGS_EVENT, reopen);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener(OPEN_COOKIE_SETTINGS_EVENT, reopen);
+  };
+}
+
+// Open until the visitor has made a choice.
+function getSnapshot() {
+  if (bannerOpen === null) bannerOpen = readStoredConsent() === null;
+  return bannerOpen;
+}
+
+const getServerSnapshot = () => false;
+
 /**
  * Cookie banner. It is the only place trackers are started from: Google
  * Analytics when analytics is allowed, Tag Manager (and with it the Meta
  * pixel) only after "Accept all".
  */
 export function CookieConsent() {
-  const [open, setOpen] = useState(false);
-  const [optIn, setOptIn] = useState(true);
+  const open = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {
-    setOptIn(browserRequiresOptIn());
     applyConsent(currentConsent());
-    if (!readStoredConsent()) setOpen(true);
-
-    const reopen = () => setOpen(true);
-    window.addEventListener(OPEN_COOKIE_SETTINGS_EVENT, reopen);
-    return () => window.removeEventListener(OPEN_COOKIE_SETTINGS_EVENT, reopen);
   }, []);
 
   const choose = useCallback((choice: Consent) => {
     const before = currentConsent();
     saveConsent(choice);
-    setOpen(false);
+    setBannerOpen(false);
 
     const withdrawn = (before.analytics && !choice.analytics) || (before.ads && !choice.ads);
     if (withdrawn) {
@@ -58,6 +80,9 @@ export function CookieConsent() {
   }, []);
 
   if (!open) return null;
+
+  // Only reached in the browser: the server snapshot is always closed.
+  const optIn = browserRequiresOptIn();
 
   return (
     <div
