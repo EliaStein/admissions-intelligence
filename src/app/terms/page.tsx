@@ -5,6 +5,7 @@ import { FREE_SIGNUP_CREDITS } from '@/config/products';
 import { ADVISING_PARTNER_NAME } from '@/config/advising';
 import {
   ADULT_AGE,
+  DISPUTE_TALK_DAYS,
   LEGAL_ENTITY,
   LEGAL_ROUTES,
   LEGAL_STATE,
@@ -46,13 +47,21 @@ export default function TermsPage() {
         <li>You submit a college essay and receive a written review of it.</li>
         <li>Reviews are written by an AI model, not by a person.</li>
         <li>
-          A review is advice. It can be wrong or incomplete, and you decide what to change. We do not write or
-          rewrite essays for you.
+          A review is advice. It can be wrong or incomplete, and you decide what to change. It is not a substitute
+          for a counselor or advisor.
         </li>
         <li>We do not guarantee admission to any college, and no review is a prediction of an admissions decision.</li>
+      </ul>
+
+      <h3>Academic integrity</h3>
+      <ul>
         <li>
-          Colleges set their own rules on AI and outside help. You are responsible for following the rules of each
-          college you apply to.
+          We give feedback. We do not write or rewrite essays for you, and the essay you submit must be the
+          student’s own work.
+        </li>
+        <li>
+          Colleges and application platforms set their own rules on AI and outside help. You are responsible for
+          following the rules of each one you apply to.
         </li>
       </ul>
 
@@ -68,6 +77,10 @@ export default function TermsPage() {
           someone else’s work without their permission.
         </li>
         <li>The review we send you is yours to use for your own applications.</li>
+        <li>
+          We may use combined information that does not identify anyone, such as how many essays were reviewed or
+          how long reviews take, to improve the service.
+        </li>
       </ul>
 
       <h2>4. Your account</h2>
@@ -125,10 +138,6 @@ export default function TermsPage() {
       <ul>
         <li>You can stop using the service at any time and ask us to delete your account.</li>
         <li>We may suspend or close an account that breaks these terms.</li>
-        <li>
-          If we close your account for any other reason, or shut the service down, we will refund any paid credits
-          you have not used.
-        </li>
       </ul>
 
       <h2>11. No warranties</h2>
@@ -145,7 +154,11 @@ export default function TermsPage() {
         apply to you.
       </p>
 
-      <h2>13. Governing law</h2>
+      <h2>13. Disputes and governing law</h2>
+      <p>
+        If you have a problem with the service, email {email} first. You and we agree to spend {DISPUTE_TALK_DAYS}{' '}
+        days trying to settle it informally before either of us goes to court.
+      </p>
       <p>
         These terms are governed by the laws of the State of {LEGAL_STATE}. Disputes will be heard in the state or
         federal courts located in {LEGAL_STATE}, unless the law where you live gives you the right to bring them

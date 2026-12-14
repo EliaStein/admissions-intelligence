@@ -4,6 +4,7 @@ import { LegalPage } from '@/components/LegalPage';
 import { CookieSettingsLink } from '@/components/CookieSettingsLink';
 import {
   ADULT_AGE,
+  EU_CONSENT_AGE,
   LEGAL_ENTITY,
   LEGAL_ROUTES,
   LEGAL_STATE,
@@ -84,7 +85,8 @@ export default function PrivacyPage() {
         <li>To answer your questions.</li>
         <li>
           To fix problems and improve the quality of our feedback. For this, a small number of our staff may read
-          essays and reviews.
+          essays and reviews. We may also use combined figures that identify no one, such as how many essays were
+          reviewed.
         </li>
         <li>To see how the site and our ads are performing.</li>
         <li>To run the referral program.</li>
@@ -170,6 +172,47 @@ export default function PrivacyPage() {
         {MIN_AGE} to {ADULT_AGE - 1}, use it only with a parent or guardian’s permission. Parents and guardians can
         email {email} to see or delete their student’s information.
       </p>
+
+      <h2 id="europe">If you live in Europe or the UK</h2>
+      <ul>
+        <li>
+          <strong>Who is responsible.</strong> {LEGAL_ENTITY} decides how your information is used (the
+          “controller”).
+        </li>
+        <li>
+          <strong>Why we are allowed to use it.</strong> To provide the service you asked for (contract). With your
+          consent, for analytics and advertising cookies. For our legitimate interest in keeping the service secure
+          and making it better. To meet legal duties, such as keeping payment records.
+        </li>
+        <li>
+          <strong>Your rights.</strong> You can ask for a copy of your information, have it corrected or deleted,
+          ask us to limit or stop using it, receive it in a portable form, and withdraw consent at any time. You can
+          also complain to your local data protection authority.
+        </li>
+        <li>
+          <strong>Under {EU_CONSENT_AGE}.</strong> A parent or guardian must give consent for you.
+        </li>
+        <li>
+          <strong>Transfers.</strong> Your information is sent to and processed in the United States, where privacy
+          law differs from yours.
+        </li>
+      </ul>
+
+      <h2 id="california">If you live in California</h2>
+      <ul>
+        <li>
+          <strong>Your rights.</strong> You can ask what personal information we hold about you, have it corrected
+          or deleted, and you will not be treated differently for asking. What we collect and why is set out above.
+        </li>
+        <li>
+          <strong>Selling and sharing.</strong> We do not sell personal information. If you choose “Accept all”
+          cookies, the Meta pixel may count as “sharing” for advertising under California law. Choose “Necessary
+          only”, or use a browser that sends a Global Privacy Control signal, and it stays off.
+        </li>
+        <li>
+          <strong>How to ask.</strong> Email {email}. You may have someone you authorize ask for you.
+        </li>
+      </ul>
 
       <h2>Security</h2>
       <p>

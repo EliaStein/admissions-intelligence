@@ -314,7 +314,8 @@ export default function PurchaseCreditsPage() {
                       Can I get a refund?
                     </h3>
                     <p className="text-gray-600">
-                      Unused credits can be refunded within {REFUND_WINDOW_DAYS} days of purchase. See our{' '}
+                      A purchase can be refunded within {REFUND_WINDOW_DAYS} days if you have not used any of its
+                      credits. See our{' '}
                       <Link href={LEGAL_ROUTES.refunds} className="text-primary-600 hover:text-primary-700 underline">
                         Refund Policy
                       </Link>

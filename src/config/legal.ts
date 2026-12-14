@@ -11,11 +11,12 @@ export const LEGAL_LAST_UPDATED = 'December 13, 2026';
 
 export const MIN_AGE = 13;
 export const ADULT_AGE = 18;
+export const EU_CONSENT_AGE = 16; // below this, European law requires a parent's consent
 
 // Refund policy terms.
-export const REFUND_WINDOW_DAYS = 30; // unused credits can be refunded this long after purchase
+export const REFUND_WINDOW_DAYS = 30; // an untouched purchase can be refunded this long after it was made
 export const REVIEW_PROBLEM_WINDOW_DAYS = 14; // time to report a faulty review
-export const SUPPORT_REPLY_BUSINESS_DAYS = 3;
+export const DISPUTE_TALK_DAYS = 30; // time to try to settle a dispute informally before court
 
 // Privacy policy terms.
 export const PRIVACY_REQUEST_DAYS = 30; // time to answer an access or deletion request

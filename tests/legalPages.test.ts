@@ -36,6 +36,8 @@ import { CreateAccountForm } from '@/components/auth/CreateAccountForm';
 import { LoginForm } from '@/components/auth/LoginForm';
 import { ADVISING_PARTNER_NAME } from '@/config/advising';
 import {
+  DISPUTE_TALK_DAYS,
+  EU_CONSENT_AGE,
   LEGAL_ENTITY,
   LEGAL_LAST_UPDATED,
   LEGAL_ROUTES,
@@ -46,7 +48,6 @@ import {
   REVIEW_PROBLEM_WINDOW_DAYS,
   SERVICE_PROVIDERS,
   SUPPORT_EMAIL,
-  SUPPORT_REPLY_BUSINESS_DAYS,
 } from '@/config/legal';
 
 const render = (component: React.FC) => renderToStaticMarkup(React.createElement(component));
@@ -110,6 +111,24 @@ describe('privacy policy', () => {
     expect(privacy).toContain('<h2 id="cookies">Cookies and tracking</h2>');
     expect(privacy).toContain('>Cookie settings</button>');
     expect(text(privacy)).toContain('Global Privacy Control');
+  });
+
+  it('has a section for Europe and the UK', () => {
+    const body = text(privacy);
+    expect(privacy).toContain('<h2 id="europe">If you live in Europe or the UK</h2>');
+    expect(body).toContain(`${LEGAL_ENTITY} decides how your information is used`);
+    expect(body).toContain('With your consent, for analytics and advertising cookies.');
+    expect(body).toContain('complain to your local data protection authority');
+    expect(body).toContain(`Under ${EU_CONSENT_AGE}. A parent or guardian must give consent for you.`);
+    expect(body).toContain('processed in the United States');
+  });
+
+  it('has a section for California', () => {
+    const body = text(privacy);
+    expect(privacy).toContain('<h2 id="california">If you live in California</h2>');
+    expect(body).toContain('We do not sell personal information.');
+    expect(body).toContain('the Meta pixel may count as “sharing” for advertising under California law');
+    expect(body).toContain('You may have someone you authorize ask for you.');
   });
 
   it('says what goes to the AI provider', () => {
@@ -188,6 +207,19 @@ describe('terms of service', () => {
     expect(source('src/components/Pricing.tsx')).toContain('Credits never expire');
   });
 
+  it('has an academic integrity section', () => {
+    expect(terms).toContain('<h3>Academic integrity</h3>');
+    expect(body).toContain('We do not write or rewrite essays for you');
+    expect(body).toContain('You are responsible for following the rules of each one you apply to.');
+    expect(body).toContain('It is not a substitute for a counselor or advisor.');
+  });
+
+  it('asks for an informal attempt before court, and has no arbitration clause', () => {
+    expect(body).toContain(`spend ${DISPUTE_TALK_DAYS} days trying to settle it informally`);
+    expect(body.toLowerCase()).not.toContain('arbitration');
+    expect(body.toLowerCase()).not.toContain('class action');
+  });
+
   it('keeps advising separate from what is sold here', () => {
     expect(body).toContain(`The site links to ${ADVISING_PARTNER_NAME}`);
   });
@@ -196,19 +228,28 @@ describe('terms of service', () => {
 describe('refund policy', () => {
   const body = text(refunds);
 
-  it('states the refund window for unused credits', () => {
-    expect(body).toContain(`Unused credits: full refund within ${REFUND_WINDOW_DAYS} days of purchase.`);
+  it('refunds a purchase only while none of its credits have been used', () => {
+    expect(body).toContain(`A purchase you have not used: full refund within ${REFUND_WINDOW_DAYS} days.`);
+    expect(body).toContain('have not used any of them');
     expect(body).toContain(`After ${REFUND_WINDOW_DAYS} days we do not refund credits, but they never expire`);
   });
 
-  it('says a used credit is not refundable but a broken review is made right', () => {
-    expect(body).toContain('a used credit is not refundable');
-    expect(body).toContain('The credit goes back to your account automatically.');
-    expect(body).toContain(`Email us within ${REVIEW_PROBLEM_WINDOW_DAYS} days.`);
+  it('makes a purchase final once a credit from it is used, pack included', () => {
+    expect(body).toContain('a purchase is final once you have used a credit from it');
+    expect(body).toContain('That includes the remaining credits in a pack.');
+    // The earlier, more generous rule must not survive anywhere on the page.
+    expect(body).not.toContain('price you paid per credit');
   });
 
-  it('says how to ask and how fast we reply', () => {
-    expect(body).toContain(`We reply within ${SUPPORT_REPLY_BUSINESS_DAYS} business days.`);
+  it('still makes a failed or broken review right', () => {
+    expect(body).toContain('The credit goes back to your account automatically.');
+    expect(body).toContain(`Email us within ${REVIEW_PROBLEM_WINDOW_DAYS} days.`);
+    expect(body).toContain('charged twice');
+  });
+
+  it('says how to ask, without promising a reply time', () => {
+    expect(body).toContain('from the address on your account and tell us the date of the purchase');
+    expect(body).not.toMatch(/reply within/i);
   });
 
   it('is quoted with the same window on the purchase page a signed-in user sees', () => {
@@ -217,14 +258,14 @@ describe('refund policy', () => {
     expect(purchase).toContain('Purchase Credits');
     expect(purchase).toContain('Can I get a refund?');
     expect(text(purchase)).toContain(
-      `Unused credits can be refunded within ${REFUND_WINDOW_DAYS} days of purchase. See our Refund Policy .`
+      `A purchase can be refunded within ${REFUND_WINDOW_DAYS} days if you have not used any of its credits. See our Refund Policy .`
     );
     expect(purchase).toMatch(new RegExp(`<a href="${LEGAL_ROUTES.refunds}"[^>]*>Refund Policy</a>`));
   });
 
   it('says free and reward credits are not refundable and count as used first', () => {
     expect(body).toContain('Free credits have no cash value and cannot be refunded.');
-    expect(body).toContain('we treat the free ones as the first ones you used');
+    expect(body).toContain('using a free credit does not make a purchase final');
   });
 });
 
