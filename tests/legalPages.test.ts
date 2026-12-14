@@ -77,8 +77,9 @@ describe('privacy policy', () => {
   it('lists every outside company that handles user data', () => {
     expect(SERVICE_PROVIDERS.length).toBeGreaterThan(0);
     for (const provider of SERVICE_PROVIDERS) {
-      expect(privacy).toContain(`<td>${provider.name}</td>`);
+      expect(privacy).toContain(`<strong>${provider.name}.</strong>`);
       expect(text(privacy)).toContain(provider.purpose);
+      expect(text(privacy)).toContain(`Receives: ${provider.receives}.`);
     }
   });
 

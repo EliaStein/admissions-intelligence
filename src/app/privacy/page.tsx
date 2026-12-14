@@ -106,24 +106,15 @@ export default function PrivacyPage() {
 
       <h2>Who else handles your information</h2>
       <p>These companies process information for us so the service can run. They are the only outside parties that receive it.</p>
-      <table>
-        <thead>
-          <tr>
-            <th>Company</th>
-            <th>What it does for us</th>
-            <th>What it receives</th>
-          </tr>
-        </thead>
-        <tbody>
-          {SERVICE_PROVIDERS.map(provider => (
-            <tr key={provider.name}>
-              <td>{provider.name}</td>
-              <td>{provider.purpose}</td>
-              <td>{provider.receives}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul>
+        {SERVICE_PROVIDERS.map(provider => (
+          <li key={provider.name}>
+            <strong>{provider.name}.</strong> {provider.purpose}.
+            <br />
+            <span className="text-gray-600">Receives: {provider.receives}.</span>
+          </li>
+        ))}
+      </ul>
       <p>
         If you book a call with Great Expectations Advising from our site, you give your details to them directly on
         their booking page. We do not pass them your account or your essays.
