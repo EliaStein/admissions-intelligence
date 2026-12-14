@@ -23,7 +23,7 @@ const faqData: FAQItem[] = [
   },
   {
     question: "Is my information secure and confidential?",
-    answer: "Yes. Your essays are encrypted, we never sell your information, and we never share your essays with colleges or use them to train AI. To write your review, the essay text is processed by our AI provider. Our Privacy Policy lists everyone who handles your information."
+    answer: "Yes. Your essays are encrypted, we never sell your information, and we never share your essays with colleges or use them to train AI. To write your review, the essay text is processed by our AI provider. Our Privacy Policy explains who handles your information."
   },
   {
     question: "Is this trained for all colleges or just the top ones?",

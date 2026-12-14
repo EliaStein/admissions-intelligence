@@ -98,21 +98,21 @@ export default function PrivacyPage() {
 
       <h2>How AI is used</h2>
       <p>
-        Your review is written by Claude, an AI model made by Anthropic. To get the review, we send Anthropic the
-        text of your essay and the essay prompt. We do not send your name or email address, though anything you wrote
-        inside the essay itself is included.
-      </p>
-      <p>
-        We do not use your essays to train AI models. Anthropic’s terms for business customers say it does not train
-        its models on content sent to it this way.
+        Your review is written by an AI model run by an outside AI provider. To get the review, we send that
+        provider the text of your essay and the essay prompt. We do not send your name or email address, though
+        anything you wrote inside the essay itself is included. We do not use your essays to train AI models, and our
+        provider’s terms say it does not train its models on them either.
       </p>
 
       <h2>Who else handles your information</h2>
-      <p>These companies process information for us so the service can run. They are the only outside parties that receive it.</p>
+      <p>
+        These are the outside companies that process information for us so the service can run. No one else receives
+        it. Email {email} if you want the name of any of them.
+      </p>
       <ul>
         {SERVICE_PROVIDERS.map(provider => (
-          <li key={provider.name}>
-            <strong>{provider.name}.</strong> {provider.purpose}.
+          <li key={provider.label}>
+            <strong>{provider.label}.</strong> {provider.purpose}.
             <br />
             <span className="text-gray-600">Receives: {provider.receives}.</span>
           </li>
@@ -141,9 +141,9 @@ export default function PrivacyPage() {
           only”.
         </li>
         <li>
-          <strong>Advertising.</strong> A Meta pixel measures our Facebook and Instagram ads. It is off everywhere
-          unless you choose “Accept all”. When it is on, Meta may also use what it learns to show you ads on its own
-          platforms.
+          <strong>Advertising.</strong> A tracker from our advertising partner measures how our ads perform. It is
+          off everywhere unless you choose “Accept all”. When it is on, that partner may also use what it learns to
+          show you ads on its own platforms.
         </li>
       </ul>
       <p>
@@ -206,7 +206,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Selling and sharing.</strong> We do not sell personal information. If you choose “Accept all”
-          cookies, the Meta pixel may count as “sharing” for advertising under California law. Choose “Necessary
+          cookies, the advertising tracker may count as “sharing” for advertising under California law. Choose “Necessary
           only”, or use a browser that sends a Global Privacy Control signal, and it stays off.
         </li>
         <li>

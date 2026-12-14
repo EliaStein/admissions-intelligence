@@ -45,6 +45,7 @@ import {
   MIN_AGE,
   PRIVACY_REQUEST_DAYS,
   REFUND_WINDOW_DAYS,
+  NAMED_PROVIDERS,
   REVIEW_PROBLEM_WINDOW_DAYS,
   SERVICE_PROVIDERS,
   SUPPORT_EMAIL,
@@ -84,13 +85,31 @@ describe('privacy policy', () => {
     expect(text(privacy)).toContain(`run by ${LEGAL_ENTITY}, a ${LEGAL_STATE} company`);
   });
 
-  it('lists every outside company that handles user data', () => {
+  it('describes every outside company that handles user data', () => {
     expect(SERVICE_PROVIDERS.length).toBeGreaterThan(0);
     for (const provider of SERVICE_PROVIDERS) {
-      expect(privacy).toContain(`<strong>${provider.name}.</strong>`);
+      expect(privacy).toContain(`<strong>${provider.label}.</strong>`);
       expect(text(privacy)).toContain(provider.purpose);
       expect(text(privacy)).toContain(`Receives: ${provider.receives}.`);
     }
+  });
+
+  it('names only the companies a customer deals with directly', () => {
+    const body = text(privacy);
+    const vendors = SERVICE_PROVIDERS.flatMap(p => p.vendors);
+    const unnamed = [...vendors.filter(v => !NAMED_PROVIDERS.includes(v)), 'Claude', 'Facebook', 'Instagram'];
+    expect(unnamed.length).toBeGreaterThan(3);
+    for (const name of unnamed) expect(body).not.toMatch(new RegExp(`\\b${name}\\b`));
+    for (const name of NAMED_PROVIDERS) expect(body).toContain(name);
+    // A label is a company name only when that company is on the named list.
+    for (const provider of SERVICE_PROVIDERS) {
+      const labelIsVendor = provider.vendors.includes(provider.label);
+      expect(labelIsVendor).toBe(provider.vendors.every(v => NAMED_PROVIDERS.includes(v)));
+    }
+  });
+
+  it('offers the names on request', () => {
+    expect(text(privacy)).toContain(`Email ${SUPPORT_EMAIL} if you want the name of any of them.`);
   });
 
   it('makes the promises the homepage FAQ relies on', () => {
@@ -100,11 +119,12 @@ describe('privacy policy', () => {
     expect(body).toContain('We do not share your essays with colleges, schools or counselors.');
   });
 
-  it('says the Meta pixel is opt-in and what it can collect', () => {
+  it('says the advertising tracker is opt-in and what it can collect', () => {
     const body = text(privacy);
     expect(body).toContain('only if you accept all cookies');
     expect(body).toContain('a scrambled copy of the name and email you type into forms');
     expect(body).toContain('It is off everywhere unless you choose “Accept all”.');
+    expect(body).toContain('that partner may also use what it learns to show you ads on its own platforms');
   });
 
   it('explains the cookie choices and how to change them', () => {
@@ -127,12 +147,15 @@ describe('privacy policy', () => {
     const body = text(privacy);
     expect(privacy).toContain('<h2 id="california">If you live in California</h2>');
     expect(body).toContain('We do not sell personal information.');
-    expect(body).toContain('the Meta pixel may count as “sharing” for advertising under California law');
+    expect(body).toContain('the advertising tracker may count as “sharing” for advertising under California law');
     expect(body).toContain('You may have someone you authorize ask for you.');
   });
 
   it('says what goes to the AI provider', () => {
-    expect(text(privacy)).toContain('we send Anthropic the text of your essay and the essay prompt');
+    const body = text(privacy);
+    expect(body).toContain('written by an AI model run by an outside AI provider');
+    expect(body).toContain('we send that provider the text of your essay and the essay prompt');
+    expect(body).toContain('provider’s terms say it does not train its models on them either');
   });
 
   it('states the age rules and the time to answer a request', () => {
@@ -150,7 +173,7 @@ describe('vendor list matches the code', () => {
   const deps = Object.keys(pkg.dependencies);
   const layout = source('src/app/layout.tsx');
   const loaders = source('src/lib/trackers.ts') + source('src/services/analyticsService.ts');
-  const names = SERVICE_PROVIDERS.map(p => p.name);
+  const names = SERVICE_PROVIDERS.flatMap(p => p.vendors);
 
   it.each([
     ['@anthropic-ai/sdk', 'Anthropic'],
@@ -311,6 +334,7 @@ describe('homepage FAQ', () => {
 
   it('says the essay goes to an AI provider and points to the privacy policy', () => {
     expect(faq).toContain('processed by our AI provider');
-    expect(faq).toContain('Our Privacy Policy lists everyone who handles your information.');
+    expect(faq).toContain('Our Privacy Policy explains who handles your information.');
+    expect(faq).not.toContain('lists everyone');
   });
 });
