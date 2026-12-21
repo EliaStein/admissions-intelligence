@@ -14,10 +14,10 @@ import { getAdminClient } from '@/lib/supabase-admin-client';
 
 const GE_BOOKING_LINK = 'https://calendly.com/eli-greatexpectationsadvising/consultation';
 
-// An essays table that returns `count` recent personal statements.
+// An essays table that returns `count` recent, reviewed personal statements.
 function fakeRecentEssays(count: number) {
   const q: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'gte']) q[m] = () => q;
+  for (const m of ['select', 'eq', 'gte', 'not']) q[m] = () => q;
   q.order = () =>
     Promise.resolve({
       data: Array.from({ length: count }, () => ({ essay_content: 'x', created_at: '2026-12-01' })),

@@ -166,7 +166,11 @@ export async function POST(request: NextRequest) {
 
           // Send feedback email to student
           try {
-            const studentName = `${essay.student_first_name} ${essay.student_last_name}`;
+            // The last name can be blank (one-word Google names).
+            const studentName = [essay.student_first_name, essay.student_last_name]
+              .map((part) => part?.trim())
+              .filter(Boolean)
+              .join(' ');
             const essayType = essay.personal_statement ? 'Personal Statement' : 'Supplemental Essay';
 
             await EmailService.sendEssayFeedbackEmail(

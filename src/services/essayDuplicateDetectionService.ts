@@ -28,6 +28,10 @@ export class EssayDuplicateDetectionService {
         .select('essay_content, created_at')
         .eq('student_email', studentEmail)
         .eq('personal_statement', true)
+        // Only submissions that got a review count. A failed one leaves its
+        // row behind with no feedback, and counting those locked a student
+        // out for a month after five failures they never got a review from.
+        .not('essay_feedback', 'is', null)
         .gte('created_at', oneMonthAgo.toISOString())
         .order('created_at', { ascending: false });
 

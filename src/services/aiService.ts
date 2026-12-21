@@ -109,9 +109,11 @@ export class AIService {
     // word_count (the prompt's stated limit) is deliberately NOT required: it
     // is absent whenever the school states no limit, and a falsy check here
     // would reject those submissions outright.
+    // student_last_name is not required either: a Google account whose name
+    // is one word ("Gavin") has a profile with a blank last name, and
+    // requiring it failed every review for those students (2026-12-18/21).
     const requiredFields = [
       'student_first_name',
-      'student_last_name',
       'student_email',
       'selected_prompt',
       'essay_content'
@@ -128,7 +130,9 @@ export class AIService {
 
   public static async processAIFeedbackRequest(body: AiFeedbackRequest): Promise<AiFeedbackResponse> {
     const validation = this.validateEssayRequest(body);
-    if (!validation.isValid) throw new Error(validation.error);
+    // A FeedbackGenerationError so the refund row names the missing field; a
+    // plain Error was recorded only as "unexpected error".
+    if (!validation.isValid) throw new FeedbackGenerationError(validation.error ?? 'invalid essay request');
 
     const { essay } = body;
     const calculatedWordCount = this.countWords(essay.essay_content);
@@ -149,7 +153,7 @@ export class AIService {
         word_count: calculatedWordCount,
         character_count: essay.essay_content.length,
         essay_type: essay.personal_statement ? 'Personal Statement' : 'Supplemental Essay',
-        student_name: `${essay.student_first_name} ${essay.student_last_name}`,
+        student_name: `${essay.student_first_name} ${essay.student_last_name ?? ''}`.trim(),
         prompt: essay.selected_prompt
       },
       generated_at: new Date().toISOString(),

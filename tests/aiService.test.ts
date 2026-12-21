@@ -124,3 +124,41 @@ describe('AIService.generateFeedback — failures carry a reason', () => {
     expect(await reasonOf(generate())).toBe('anthropic empty response');
   });
 });
+
+describe('AIService.processAIFeedbackRequest — required fields', () => {
+  const request = (overrides: Record<string, unknown> = {}) => ({
+    essay: {
+      student_first_name: 'Gavin',
+      student_last_name: '',
+      student_email: 'student@example.com',
+      student_college: null,
+      selected_prompt: 'Why us?',
+      personal_statement: true,
+      essay_content: 'My essay text',
+      ...overrides,
+    },
+    user_info: { user_id: 'user-1', email: 'student@example.com' },
+  }) as unknown as Parameters<typeof AIService.processAIFeedbackRequest>[0];
+
+  // A Google account with a one-word name has no last name. Requiring one
+  // failed every review for those students before the model was called.
+  it('reviews an essay from a student with no last name', async () => {
+    useFakeClient();
+    create.mockResolvedValue(reply());
+
+    const result = await AIService.processAIFeedbackRequest(request());
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(result.feedback).toBe('**Overall Verdict** Strong start.');
+    expect(result.essay_analysis.student_name).toBe('Gavin');
+  });
+
+  it('names the missing field when one is really required', async () => {
+    useFakeClient();
+
+    const reason = await reasonOf(AIService.processAIFeedbackRequest(request({ student_first_name: '' })));
+
+    expect(reason).toBe('missing required field student_first_name');
+    expect(create).not.toHaveBeenCalled();
+  });
+});
