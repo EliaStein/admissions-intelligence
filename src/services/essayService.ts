@@ -1,11 +1,11 @@
 import { supabase } from '../lib/supabase';
 import { Essay } from '../types/essay';
-import { School, SchoolPrompt } from '../types/prompt';
+import { SchoolListItem, SchoolPrompt } from '../types/prompt';
 
 export const essayService = {
   // Backed by src/app/api/schools/route.ts, which merges the CRM's school
   // catalog with this app's own (legacy) table.
-  async getSchools(): Promise<(School & { prompt_count: number })[]> {
+  async getSchools(): Promise<SchoolListItem[]> {
     try {
       const response = await fetch('/api/schools');
       if (!response.ok) throw new Error(`Failed to fetch schools: ${response.status}`);
@@ -16,9 +16,8 @@ export const essayService = {
     }
   },
 
-  // Backed by src/app/api/schools/essays/route.ts, which reads from the CRM
-  // and this app's own table and returns whichever currently has more
-  // prompts for the school.
+  // Backed by src/app/api/schools/essays/route.ts: the CRM's prompts for the
+  // school, or this app's own table when the CRM has nothing for it.
   async getPromptsBySchool(schoolId: string, schoolName: string): Promise<SchoolPrompt[]> {
     try {
       const params = new URLSearchParams({ schoolId, schoolName });

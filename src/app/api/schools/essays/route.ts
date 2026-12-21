@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { crmEssayPromptsForSchools, latestCycleRealPromptsBySchool } from '@/lib/crmClient';
+import { crmEssayPromptsForSchools, latestCycleSupplementsBySchool } from '@/lib/crmClient';
 import { decodeSchoolId } from '@/lib/schoolId';
 import type { SchoolPrompt } from '@/types/prompt';
 
@@ -12,9 +12,11 @@ interface LocalPromptRow {
   schools: { name: string } | null;
 }
 
-async function fetchCrmPrompts(crmId: string, schoolName: string): Promise<SchoolPrompt[]> {
-  const rows = latestCycleRealPromptsBySchool(await crmEssayPromptsForSchools([crmId]));
-  return rows.map((r) => ({
+/** The school's prompts from the CRM, or null when the CRM has no rows for it (or could not be reached). */
+async function fetchCrmPrompts(crmId: string, schoolName: string): Promise<SchoolPrompt[] | null> {
+  const crm = latestCycleSupplementsBySchool(await crmEssayPromptsForSchools([crmId])).get(crmId);
+  if (!crm) return null;
+  return crm.prompts.map((r) => ({
     id: r.id,
     school_id: crmId,
     school_name: schoolName,
@@ -62,10 +64,10 @@ async function fetchLocalPrompts(localId: string, schoolName: string): Promise<S
 }
 
 // Essay prompts for one school, keyed by the composite id from GET
-// /api/schools. Fetches both the CRM and this app's own (legacy) table when
-// the school exists in both, and returns whichever currently has more
-// prompts — never fewer than what was already available locally before this
-// change. CRM wins ties, since it's the intended long-term source of truth.
+// /api/schools. The CRM's answer wins whenever it has rows for the school,
+// including an empty list when it has confirmed "no supplement this cycle".
+// This app's own (legacy, August 2025) table is used only when the CRM has
+// nothing for the school or cannot be reached.
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const schoolId = params.get('schoolId');
@@ -76,11 +78,9 @@ export async function GET(request: Request) {
 
   const { crmId, localId } = decodeSchoolId(schoolId);
   const [crmPrompts, localPrompts] = await Promise.all([
-    crmId ? fetchCrmPrompts(crmId, schoolName) : Promise.resolve([] as SchoolPrompt[]),
+    crmId ? fetchCrmPrompts(crmId, schoolName) : Promise.resolve(null),
     localId ? fetchLocalPrompts(localId, schoolName) : Promise.resolve([] as SchoolPrompt[]),
   ]);
 
-  const prompts = crmPrompts.length >= localPrompts.length ? crmPrompts : localPrompts;
-
-  return NextResponse.json(prompts);
+  return NextResponse.json(crmPrompts ?? localPrompts);
 }

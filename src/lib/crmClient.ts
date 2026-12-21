@@ -63,16 +63,32 @@ export async function crmEssayPromptsForSchools(schoolIds: string[]): Promise<Cr
   return results.flatMap((r) => r ?? []);
 }
 
+/** What the CRM holds for one school's supplement, for that school's latest cycle. */
+export interface CrmSchoolSupplements {
+  /** The school's own latest application_cycle in the CRM, e.g. "2026-2027". */
+  cycle: string;
+  /** The real prompts for that cycle ("no supplement" marker rows removed). */
+  prompts: CrmEssayPrompt[];
+  /**
+   * True when that cycle holds only the "confirmed: no supplement" marker:
+   * someone checked, and the school asks for no supplemental essay. Not the
+   * same as a school missing from the map, which the CRM knows nothing about.
+   */
+  confirmedNoSupplement: boolean;
+}
+
 /**
- * Keep only each school's OWN latest application_cycle (not one global
- * latest across every school) and drop "no supplement" marker rows. Cycles
- * roll out school-by-school, not all at once — verified against production
- * data as of 2026-08: Howard, Mount Holyoke, Pomona, Simpson, and USC were
- * all still on the prior cycle while most other schools had moved to the
- * current one. Computing one global "latest" instead of a per-school one
- * would have zeroed out their real prompt counts.
+ * Group raw supplement rows by school, keeping each school's OWN latest
+ * application_cycle (not one global latest across every school). Cycles roll
+ * out school-by-school, not all at once — verified against production data as
+ * of 2026-08: Howard, Mount Holyoke, Pomona, Simpson, and USC were all still
+ * on the prior cycle while most other schools had moved to the current one.
+ * Computing one global "latest" instead of a per-school one would have zeroed
+ * out their real prompt counts.
+ *
+ * A school appears in the result only if the CRM has at least one row for it.
  */
-export function latestCycleRealPromptsBySchool(rows: CrmEssayPrompt[]): CrmEssayPrompt[] {
+export function latestCycleSupplementsBySchool(rows: CrmEssayPrompt[]): Map<string, CrmSchoolSupplements> {
   const bySchool = new Map<string, CrmEssayPrompt[]>();
   for (const r of rows) {
     if (!r.school_id) continue;
@@ -81,13 +97,18 @@ export function latestCycleRealPromptsBySchool(rows: CrmEssayPrompt[]): CrmEssay
     else bySchool.set(r.school_id, [r]);
   }
 
-  const out: CrmEssayPrompt[] = [];
-  for (const schoolRows of bySchool.values()) {
-    let latest: string | null = null;
-    for (const r of schoolRows) if (!latest || r.application_cycle > latest) latest = r.application_cycle;
-    for (const r of schoolRows) {
-      if (r.application_cycle === latest && r.group_key !== NO_SUPPLEMENT_GROUP) out.push(r);
-    }
+  const out = new Map<string, CrmSchoolSupplements>();
+  for (const [schoolId, schoolRows] of bySchool) {
+    let latest = schoolRows[0].application_cycle;
+    for (const r of schoolRows) if (r.application_cycle > latest) latest = r.application_cycle;
+
+    const inCycle = schoolRows.filter((r) => r.application_cycle === latest);
+    const prompts = inCycle.filter((r) => r.group_key !== NO_SUPPLEMENT_GROUP);
+    out.set(schoolId, {
+      cycle: latest,
+      prompts,
+      confirmedNoSupplement: prompts.length === 0 && inCycle.some((r) => r.group_key === NO_SUPPLEMENT_GROUP),
+    });
   }
   return out;
 }

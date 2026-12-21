@@ -304,6 +304,34 @@ describe('EssayWizard — out of credits', () => {
   });
 });
 
+describe('EssayWizard — a school with no supplemental essay', () => {
+  // The whole path: school list, the empty prompt page, "use my own prompt",
+  // and the submit. The essay must still be saved under the school, and an
+  // unknown word limit must not block or be recorded as a limit.
+  it('submits an essay written to the student\'s own prompt, under that school', async () => {
+    fetchMock().mockImplementation((url: string, init?: { method?: string }) => {
+      if (url === '/api/schools') return reply(200, [{ id: 'crm:neu', name: 'Northeastern University', prompt_count: 0, no_supplement: true }]);
+      if (url.startsWith('/api/schools/essays')) return reply(200, []);
+      if (url === '/api/essays' && init?.method === 'POST') return reply(200, { success: true, essay: { id: 9 } });
+      throw new Error(`unexpected request: ${url}`);
+    });
+
+    render(<EssayWizard />);
+    await waitFor(() => expect(balanceGet).toHaveBeenCalled());
+    fireEvent.click(await screen.findByText('Supplemental Essays'));
+    fireEvent.click(await screen.findByText('Northeastern University'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use my own prompt' }));
+    fireEvent.change(await essayBox(), { target: { value: 'Prompt: Why this program? ' + 'word '.repeat(700) } });
+    fireEvent.click(screen.getByText('Request Feedback'));
+
+    await screen.findByText('Essay Submitted Successfully!');
+    const body = JSON.parse(essayPosts()[0][1].body);
+    expect(body.essay).toMatchObject({ student_college: 'Northeastern University', personal_statement: false });
+    expect(body.essay.selected_prompt).toMatch(/^Paste the essay prompt/);
+    expect(body).not.toHaveProperty('word_count');
+  });
+});
+
 describe('EssayWizard — sign-in pop-up', () => {
   it('arms the automatic submit when a signed-out student asks for feedback', async () => {
     user = null;
