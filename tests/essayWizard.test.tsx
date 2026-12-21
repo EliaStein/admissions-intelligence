@@ -4,15 +4,34 @@
 // useCredits. Only the edges are faked: who is signed in, the network, the
 // router, analytics and the sign-in pop-up.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { useSyncExternalStore } from 'react';
+import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
 import { installMemoryStorage } from './helpers/browserStorage';
 
 const push = vi.fn();
 const balanceGet = vi.fn();
 let user: { id: string; email: string } | null = { id: 'user-1', email: 'student@example.com' };
+// Lets a test sign someone in while the wizard is on screen, the way the real
+// auth context re-renders it.
+const authListeners = new Set<() => void>();
+function signInDuringTest(next: { id: string; email: string }) {
+  user = next;
+  authListeners.forEach((notify) => notify());
+}
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => '/essay-wizard' }));
-vi.mock('@/app/providers', () => ({ useAuth: () => ({ user, loading: false }) }));
+vi.mock('@/app/providers', () => ({
+  useAuth: () => ({
+    user: useSyncExternalStore(
+      (notify) => {
+        authListeners.add(notify);
+        return () => authListeners.delete(notify);
+      },
+      () => user
+    ),
+    loading: false,
+  }),
+}));
 vi.mock('@/app/utils/user-fetch', () => ({ UserFetch: { get: (...args: unknown[]) => balanceGet(...args) } }));
 vi.mock('@/hooks/useAnalytics', () => ({ useAnalytics: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock('@/services/fileProcessingService', () => ({ fileProcessingService: { processFile: vi.fn() } }));
@@ -235,6 +254,28 @@ describe('EssayWizard — out of credits', () => {
     expect(ActionPersistenceService.getPendingRequirement()).toBe('credit');
   });
 
+  // A failed balance read used to count as zero credits. Re-reading after each
+  // review must not turn a paying student's balance into 0.
+  it('keeps the balance it had when the re-read fails, and lets the server decide', async () => {
+    fetchMock().mockImplementation(() => reply(200, { success: true, essay: { id: 1 } }));
+    balanceGet.mockResolvedValueOnce({ credits: 4 }).mockRejectedValue(new Error('network down'));
+
+    render(<EssayWizard />);
+    await waitFor(() => expect(balanceGet).toHaveBeenCalledTimes(1));
+    await writeEssay('First essay text.');
+    fireEvent.click(screen.getByText('Request Feedback'));
+    await screen.findByText('Essay Submitted Successfully!');
+    await waitFor(() => expect(balanceGet).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(screen.getByText('Submit Another Essay'));
+    await writeEssay('Second essay from a student with credits left.');
+    await waitFor(() => expect((screen.getByText('Request Feedback').closest('button') as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByText('Request Feedback'));
+
+    await waitFor(() => expect(essayPosts()).toHaveLength(2));
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('keeps the essay when it is the server that says there are no credits', async () => {
     fetchMock().mockImplementation(() => reply(402, NO_CREDITS));
     render(<EssayWizard />);
@@ -298,5 +339,26 @@ describe('EssayWizard — sign-in pop-up', () => {
     fireEvent.click(await screen.findByText('finish sign-in'));
 
     expect(ActionPersistenceService.getAction()).toBe('request_feedback');
+  });
+
+  // Email sign-in happens inside the pop-up with no page load. The pop-up
+  // reports success before the page knows who signed in or what their
+  // balance is; the essay must still be submitted, once.
+  it('submits the essay once after an email sign-in inside the pop-up', async () => {
+    user = null;
+    fetchMock().mockImplementation(() => reply(200, { success: true, essay: { id: 1 } }));
+    render(<EssayWizard />);
+    await writeEssay('Written before signing in.');
+    fireEvent.click(screen.getByText('Request Feedback'));
+    fireEvent.click(await screen.findByText('finish sign-in'));
+
+    // The session arrives a moment after the pop-up reports success.
+    act(() => signInDuringTest({ id: 'user-1', email: 'student@example.com' }));
+
+    await screen.findByText('Essay Submitted Successfully!');
+    expect(essayPosts()).toHaveLength(1);
+    expect(JSON.parse(essayPosts()[0][1].body).essay.essay_content).toBe('Written before signing in.');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(essayPosts()).toHaveLength(1);
   });
 });

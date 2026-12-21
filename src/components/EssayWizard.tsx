@@ -269,14 +269,16 @@ function EssayWizard() {
   useEffect(() => {
     const action = ActionPersistenceService.getAction();
     const dependency = ActionPersistenceService.getPendingRequirement();
-    if (user && action === 'request_feedback' && !dependency && !creditsLoading) {
+    // Wait for the balance: right after a sign-in in the pop-up there is a
+    // user but no balance yet, and an attempt made then would be dropped.
+    if (user && action === 'request_feedback' && !dependency && !creditsLoading && credits !== null) {
       // One automatic attempt. The action is cleared before submitting, so a
       // failure leaves the essay on screen for the student to retry by hand.
       ActionPersistenceService.clearAction();
       continueRequestFeedback();
       return;
     }
-  }, [user?.id, creditsLoading]);
+  }, [user?.id, creditsLoading, credits]);
 
   // Map steps to numbers based on essay type
   const getStepNumber = () => {
@@ -592,8 +594,10 @@ function EssayWizard() {
 
   const handleAuthSuccess = useCallback(async () => {
     authSucceeded.current = true;
-    await refetchCredits();
+    // Cleared before the balance is re-read, so the resume above sees it gone
+    // as soon as the balance arrives.
     ActionPersistenceService.clearPendingRequirement();
+    await refetchCredits();
     setShowAuthModal(false);
   }, [refetchCredits]);
   // The pop-up calls this after a successful sign-in too, right after
