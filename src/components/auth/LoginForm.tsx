@@ -6,6 +6,9 @@ import { Mail, Lock, Loader2, AlertCircle } from 'lucide-react';
 import { GoogleAuthButton } from './GoogleAuthButton';
 import { LegalConsentNote } from '../LegalConsentNote';
 
+export const INVALID_CREDENTIALS_MESSAGE =
+  'Incorrect email or password. Try again or reset your password. If you signed up with Google, use the Google button.';
+
 interface LoginFormProps {
   onSuccess?: () => void;
   onForgotPassword?: () => void;
@@ -31,17 +34,11 @@ export function LoginForm({ onSuccess, onForgotPassword }: LoginFormProps) {
       if (error) {
         // More specific error messages based on error type
         if (error.message.includes("Invalid login credentials")) {
-          // Check if email exists but password is wrong
-          const { count } = await supabase
-            .from('users')
-            .select('*', { count: 'exact', head: true })
-            .eq('email', email.toLowerCase());
-
-          if (count && count > 0) {
-            throw new Error('Incorrect password. Please try again or reset your password.');
-          } else {
-            throw new Error('No account found with this email address. Please check the email or create a new account.');
-          }
+          // One message for both cases. This used to look the email up to
+          // tell "wrong password" from "no account", but a signed-out
+          // visitor cannot read the accounts table, so every wrong password
+          // was reported as "No account found... create a new account".
+          throw new Error(INVALID_CREDENTIALS_MESSAGE);
         } else {
           throw error;
         }

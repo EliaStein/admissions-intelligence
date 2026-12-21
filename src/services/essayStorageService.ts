@@ -6,9 +6,17 @@ export interface EssayWizardProgress {
   selectedSchool: string;
   selectedPrompt: EssayPrompt | null;
   essay: string;
+  /** When the draft was last saved (ms since epoch). Absent on drafts saved
+   * before this field existed; those are kept. */
+  savedAt?: number;
 }
 
 const STORAGE_KEY = 'essayWizardProgress';
+
+// The draft is saved as the student types, in this browser only. It is dropped
+// after a week so an essay does not sit on a shared computer indefinitely
+// (signing out also clears it).
+export const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const essayStorageService = {
 
@@ -16,10 +24,10 @@ export const essayStorageService = {
     try {
       const progressWithTimestamp: EssayWizardProgress = {
         ...progress,
+        savedAt: Date.now(),
       };
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(progressWithTimestamp));
-      console.log('Essay progress saved to localStorage');
       return true;
     } catch (error) {
       console.error('Error saving essay progress to localStorage:', error);
@@ -34,9 +42,16 @@ export const essayStorageService = {
         return null;
       }
 
-      const parsedData = JSON.parse(savedData) as EssayWizardProgress;
+      const parsedData = JSON.parse(savedData) as EssayWizardProgress | null;
+      if (!parsedData || typeof parsedData !== 'object') {
+        this.clearProgress();
+        return null;
+      }
+      if (typeof parsedData.savedAt === 'number' && Date.now() - parsedData.savedAt > DRAFT_MAX_AGE_MS) {
+        this.clearProgress();
+        return null;
+      }
 
-      console.log('Essay progress restored from localStorage');
       return parsedData;
     } catch (error) {
       console.error('Error restoring essay progress from localStorage:', error);
@@ -48,7 +63,6 @@ export const essayStorageService = {
   clearProgress(): boolean {
     try {
       localStorage.removeItem(STORAGE_KEY);
-      console.log('Essay progress cleared from localStorage');
       return true;
     } catch (error) {
       console.error('Error clearing essay progress from localStorage:', error);

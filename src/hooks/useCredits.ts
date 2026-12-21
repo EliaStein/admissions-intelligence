@@ -30,7 +30,11 @@ export function useCredits() {
     } catch (err) {
       console.error('Error fetching credits:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch credits');
-      setCredits(0);
+      // Keep a balance already on screen: a failed re-read (the wizard
+      // re-reads after each review) must not turn a student's credits into 0
+      // and send them to the purchase page. With nothing to keep, fall back
+      // to 0 as before; the server has the final say either way.
+      setCredits((previous) => previous ?? 0);
     } finally {
       setLoading(false);
     }

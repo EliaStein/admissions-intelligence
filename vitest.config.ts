@@ -2,6 +2,9 @@ import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'url';
 
 export default defineConfig({
+  // Component tests (tests/*.test.tsx) render JSX; Next compiles it in the app,
+  // esbuild does here.
+  esbuild: { jsx: 'automatic' },
   resolve: {
     alias: {
       // `server-only` throws when imported outside an RSC bundler; stub it so
@@ -11,7 +14,9 @@ export default defineConfig({
     },
   },
   test: {
+    // Node by default. A component test opts into a browser-like environment
+    // with a `// @vitest-environment jsdom` line at its top.
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.{ts,tsx}'],
   },
 });
