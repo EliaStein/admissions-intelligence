@@ -342,17 +342,21 @@ describe('EssayWizard — sign-in pop-up', () => {
   });
 
   // Email sign-in happens inside the pop-up with no page load. The pop-up
-  // reports success before the page knows who signed in or what their
-  // balance is; the essay must still be submitted, once.
-  it('submits the essay once after an email sign-in inside the pop-up', async () => {
+  // reports success around the time the page learns who signed in, in either
+  // order, and before it knows their balance. The essay must be submitted
+  // once either way.
+  it.each([
+    ['as the pop-up closes', false],
+    ['after the pop-up has finished closing', true],
+  ])('submits the essay once after an email sign-in when the session arrives %s', async (_label, popUpFinishesFirst) => {
     user = null;
     fetchMock().mockImplementation(() => reply(200, { success: true, essay: { id: 1 } }));
     render(<EssayWizard />);
     await writeEssay('Written before signing in.');
     fireEvent.click(screen.getByText('Request Feedback'));
     fireEvent.click(await screen.findByText('finish sign-in'));
+    if (popUpFinishesFirst) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
-    // The session arrives a moment after the pop-up reports success.
     act(() => signInDuringTest({ id: 'user-1', email: 'student@example.com' }));
 
     await screen.findByText('Essay Submitted Successfully!');
