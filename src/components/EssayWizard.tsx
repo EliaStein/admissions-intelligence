@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, memo } from 'react';
+import React, { useState, useEffect, useCallback, useRef, memo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, Send } from 'lucide-react';
 import { PromptSelection } from './PromptSelection';
@@ -42,30 +42,42 @@ function EssayWizard() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [loadingStep, setLoadingStep] = useState<string>('');
   const [showAuthModal, setShowAuthModal] = useState(false);
-  // Save essay progress to localStorage using the service
+  // False until the stored draft (if any) has been read back, so the autosave
+  // below cannot overwrite it with the empty first render.
+  const [draftRestored, setDraftRestored] = useState(false);
+  const authSucceeded = useRef(false);
 
-  const requestFeedback = async (_selectedPrompt = selectedPrompt, essayContent = essay, _essayType = essayType) => {
+  const requestFeedback = async (
+    _selectedPrompt = selectedPrompt,
+    essayContent = essay,
+    _essayType = essayType,
+    _selectedSchool = selectedSchool
+  ) => {
     if (creditsLoading) return;
-    ActionPersistenceService.saveAction('request_feedback');
     const essayToStore = {
       essayType: _essayType,
       selectedPrompt: _selectedPrompt,
       essay: essayContent,
-      currentStep,
-      selectedSchool: !!_selectedPrompt && 'school_id' in _selectedPrompt ? _selectedPrompt.school_name || '' : ''
+      currentStep: 'essay' as const,
+      selectedSchool: _selectedSchool,
+    };
+    // The "request_feedback" action means "submit this once the student is
+    // back from signing in or buying credits". It is saved only on those
+    // detours, never on an ordinary submit: a flag left behind by a failed
+    // submit made the wizard resubmit the stored essay on every later visit.
+    const detour = (requirement: 'login' | 'credit') => {
+      ActionPersistenceService.saveAction('request_feedback');
+      ActionPersistenceService.savePendingRequirement(requirement);
+      essayStorageService.saveProgress(essayToStore);
     };
     if (!user) {
-      console.log('no user')
-      ActionPersistenceService.savePendingRequirement('login');
-      essayStorageService.saveProgress(essayToStore);
+      detour('login');
       setShowAuthModal(true);
       return;
     }
     if (credits === null) return; // await creditsLoading
     if (!credits) {
-      console.log('no credit')
-      ActionPersistenceService.savePendingRequirement('credit');
-      essayStorageService.saveProgress(essayToStore);
+      detour('credit');
       router.push('/purchase-credits');
       return;
     }
@@ -111,6 +123,10 @@ function EssayWizard() {
       ActionPersistenceService.clearPendingRequirement();
       setLoadingStep('Finalizing submission...');
       setIsSuccess(true);
+      // The review just spent a credit. Without this the page kept the balance
+      // it read on load, let a second essay through to the server, and lost
+      // that essay when the server answered "no credits".
+      void refetchCredits();
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);
 
@@ -129,7 +145,9 @@ function EssayWizard() {
       }
 
       if (errorMessage.includes('You need at least 1 credit to get AI feedback')) {
-        ActionPersistenceService.saveAction('request_feedback');
+        // Same as the zero-balance case above: keep the essay so it is there,
+        // and submitted, when the student comes back from buying credits.
+        detour('credit');
         router.push('/purchase-credits');
         return;
       } else {
@@ -201,18 +219,49 @@ function EssayWizard() {
   }, [user?.id]);
 
 
+  // Put a stored draft back on screen. Returns it, or null if there is none.
+  const showSavedDraft = () => {
+    const saved = essayStorageService.restoreProgress();
+    if (!saved || (saved.essayType !== 'personal' && saved.essayType !== 'supplemental')) return null;
+
+    // Never land on a step whose inputs are missing. A draft with a prompt and
+    // text always opens on the essay (older drafts recorded the wrong step).
+    let step = saved.currentStep;
+    if (saved.selectedPrompt && saved.essay?.trim()) step = 'essay';
+    if (step === 'essay' && !saved.selectedPrompt) step = 'prompt';
+    if (step === 'prompt' && saved.essayType === 'supplemental' && !saved.selectedSchool) step = 'school';
+    if (!['type', 'school', 'prompt', 'essay'].includes(step)) step = 'type';
+
+    setEssayType(saved.essayType);
+    setSelectedSchool(saved.selectedSchool || '');
+    setSelectedPrompt(saved.selectedPrompt ?? null);
+    setEssay(saved.essay || '');
+    setCurrentStep(step);
+    return saved;
+  };
+
+  // A reload used to throw the essay away: the cookie banner's "Necessary
+  // only" reloads the page, and so does a refresh or a phone dropping the
+  // tab. The draft is now saved as it changes and read back here.
+  useEffect(() => {
+    showSavedDraft();
+    setDraftRestored(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftRestored || isSuccess) return;
+    if (!essayType) return; // nothing chosen yet: leave any stored draft alone
+    essayStorageService.saveProgress({ essayType, currentStep, selectedSchool, selectedPrompt, essay });
+  }, [draftRestored, isSuccess, essayType, currentStep, selectedSchool, selectedPrompt, essay]);
+
   const continueRequestFeedback = () => {
-    const savedProgress = essayStorageService.restoreProgress();
-    if (savedProgress) {
-      if (savedProgress.essayType) setEssayType(savedProgress.essayType);
-      if (savedProgress.currentStep) setCurrentStep(savedProgress.currentStep);
-      if (savedProgress.selectedSchool) setSelectedSchool(savedProgress.selectedSchool);
-      if (savedProgress.selectedPrompt) setSelectedPrompt(savedProgress.selectedPrompt);
-      if (savedProgress.essay) setEssay(savedProgress.essay);
+    const savedProgress = showSavedDraft();
+    if (savedProgress?.selectedPrompt && savedProgress.essay?.trim()) {
       requestFeedback(
         savedProgress.selectedPrompt,
         savedProgress.essay,
-        savedProgress.essayType
+        savedProgress.essayType,
+        savedProgress.selectedSchool || ''
       );
     }
   };
@@ -220,8 +269,10 @@ function EssayWizard() {
   useEffect(() => {
     const action = ActionPersistenceService.getAction();
     const dependency = ActionPersistenceService.getPendingRequirement();
-    console.log(`userId: ${user?.id} / action: ${action} / dependency: ${dependency}`);
     if (user && action === 'request_feedback' && !dependency && !creditsLoading) {
+      // One automatic attempt. The action is cleared before submitting, so a
+      // failure leaves the essay on screen for the student to retry by hand.
+      ActionPersistenceService.clearAction();
       continueRequestFeedback();
       return;
     }
@@ -272,6 +323,7 @@ function EssayWizard() {
   };
 
   const resetForm = () => {
+    essayStorageService.clearProgress();
     setStudentFirstName(user ? studentFirstName : '');
     setStudentLastName(user ? studentLastName : '');
     setStudentEmail(user ? studentEmail : '');
@@ -539,11 +591,20 @@ function EssayWizard() {
   );
 
   const handleAuthSuccess = useCallback(async () => {
+    authSucceeded.current = true;
     await refetchCredits();
     ActionPersistenceService.clearPendingRequirement();
     setShowAuthModal(false);
   }, [refetchCredits]);
+  // The pop-up calls this after a successful sign-in too, right after
+  // handleAuthSuccess. Only a close without signing in disarms the automatic
+  // submit; the essay itself stays on screen and in storage.
   const handleAuthClose = useCallback(() => {
+    if (!authSucceeded.current) {
+      ActionPersistenceService.clearAction();
+      ActionPersistenceService.clearPendingRequirement();
+    }
+    authSucceeded.current = false;
     setShowAuthModal(false);
   }, []);
 

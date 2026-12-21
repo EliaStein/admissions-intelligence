@@ -3,6 +3,8 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { supabase } from '@/lib/supabase';
+import { essayStorageService } from '@/services/essayStorageService';
+import { ActionPersistenceService } from '@/services/actionPersistenceService';
 import type { User } from '@supabase/supabase-js';
 
 interface ProvidersProps {
@@ -51,6 +53,11 @@ function AuthProvider({ children }: ProvidersProps) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // An essay draft and its "submit this" flag live in this browser. On a
+    // shared computer they must not carry over to whoever signs in next.
+    essayStorageService.clearProgress();
+    ActionPersistenceService.clearAction();
+    ActionPersistenceService.clearPendingRequirement();
     await supabase.auth.signOut();
   }, []);
 
