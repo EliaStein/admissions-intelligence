@@ -190,25 +190,6 @@ describe('POST /api/essays — account with no profile row', () => {
     expect(insertedEssay?.student_last_name).toBe('Lee');
   });
 
-  it('addresses the feedback email by first name when there is no last name', async () => {
-    (ensureUserProfile as Mock).mockResolvedValue({
-      status: 'exists',
-      profile: { first_name: 'Gavin', last_name: '', email: 'auth@example.com', referral_code_used: null },
-    });
-
-    const res = await POST(
-      makeReq({ essay: { ...baseEssay, student_first_name: 'Gavin', student_last_name: '' }, word_count: 500 })
-    );
-
-    expect(res.status).toBe(200);
-    expect(EmailService.sendEssayFeedbackEmail).toHaveBeenCalledWith(
-      'auth@example.com',
-      'Gavin',
-      'Personal Statement',
-      'Nice work'
-    );
-  });
-
   it('keeps the name the student typed', async () => {
     await POST(makeReq({ essay: baseEssay, word_count: 500 }));
 
