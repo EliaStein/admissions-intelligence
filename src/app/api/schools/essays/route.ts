@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { crmEssayPromptsForSchools, latestCycleRealPromptsBySchool } from '@/lib/crmClient';
+import { crmEssayPromptsForSchools, latestCycleSupplementsBySchool } from '@/lib/crmClient';
 import { decodeSchoolId } from '@/lib/schoolId';
 import type { SchoolPrompt } from '@/types/prompt';
 
@@ -12,9 +12,10 @@ interface LocalPromptRow {
   schools: { name: string } | null;
 }
 
+/** The school's current prompts from the CRM: empty when it has none for the school or could not be reached. */
 async function fetchCrmPrompts(crmId: string, schoolName: string): Promise<SchoolPrompt[]> {
-  const rows = latestCycleRealPromptsBySchool(await crmEssayPromptsForSchools([crmId]));
-  return rows.map((r) => ({
+  const crm = latestCycleSupplementsBySchool(await crmEssayPromptsForSchools([crmId])).get(crmId);
+  return (crm?.prompts ?? []).map((r) => ({
     id: r.id,
     school_id: crmId,
     school_name: schoolName,
@@ -62,10 +63,11 @@ async function fetchLocalPrompts(localId: string, schoolName: string): Promise<S
 }
 
 // Essay prompts for one school, keyed by the composite id from GET
-// /api/schools. Fetches both the CRM and this app's own (legacy) table when
-// the school exists in both, and returns whichever currently has more
-// prompts — never fewer than what was already available locally before this
-// change. CRM wins ties, since it's the intended long-term source of truth.
+// /api/schools. The CRM's prompts win whenever it has any for the school.
+// This app's own (legacy, August 2025) table is used when the CRM has none:
+// it has no rows for the school, it cannot be reached, or it marks the school
+// "no supplement" (see GET /api/schools for why that case keeps the 2025
+// prompts; the picker labels them as last year's).
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const schoolId = params.get('schoolId');
@@ -80,7 +82,5 @@ export async function GET(request: Request) {
     localId ? fetchLocalPrompts(localId, schoolName) : Promise.resolve([] as SchoolPrompt[]),
   ]);
 
-  const prompts = crmPrompts.length >= localPrompts.length ? crmPrompts : localPrompts;
-
-  return NextResponse.json(prompts);
+  return NextResponse.json(crmPrompts.length > 0 ? crmPrompts : localPrompts);
 }

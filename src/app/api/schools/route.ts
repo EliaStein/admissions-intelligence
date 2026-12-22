@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { crmListSchools, crmEssayPromptsForSchools, latestCycleRealPromptsBySchool } from '@/lib/crmClient';
+import { crmListSchools, crmEssayPromptsForSchools, latestCycleSupplementsBySchool, type CrmSchoolSupplements } from '@/lib/crmClient';
 import { encodeSchoolId } from '@/lib/schoolId';
 import { canonicalSchoolKey } from '@/lib/schoolAliases';
 
@@ -14,7 +14,9 @@ interface MergedSchool {
   name: string;
   crmId?: string;
   localId?: string;
-  crmCount: number;
+  // What the CRM holds for this school's latest cycle; undefined when the
+  // CRM has no supplement rows for it at all.
+  crm?: CrmSchoolSupplements;
   localCount: number;
 }
 
@@ -23,7 +25,18 @@ interface MergedSchool {
 // name (see lib/schoolAliases — a plain string match misses e.g. the CRM's
 // "USC" vs. this app's "University of Southern California"). A school that
 // exists in both keeps both ids (see lib/schoolId) so the essay lookup can
-// fall back to the local table if the CRM currently has fewer prompts for it.
+// fall back to the local table when the CRM has nothing for it.
+//
+// The CRM's prompts win whenever it has any for a school. The local table was
+// loaded once, in August 2025; "whichever source has more prompts" served
+// last cycle's prompts as if current for schools the CRM had newer ones for.
+//
+// One case is deliberately not settled by the CRM alone: it marks a school
+// "no supplement" while the 2025 table still has prompts for it. A check of
+// those schools (2026-12) found the marker right for most (UNC, Georgia,
+// Miami, Tulane dropped theirs) and wrong for some (Maryland, Syracuse and
+// Scripps still ask). So the 2025 prompts stay available, and `no_supplement`
+// tells the picker to present them as last year's.
 export async function GET() {
   const [crmSchools, localResult] = await Promise.all([
     crmListSchools(),
@@ -33,14 +46,9 @@ export async function GET() {
       .order('name'),
   ]);
 
-  const crmPrompts = latestCycleRealPromptsBySchool(
+  const crmBySchoolId = latestCycleSupplementsBySchool(
     await crmEssayPromptsForSchools(crmSchools.map((s) => s.id))
   );
-  const crmCountBySchoolId = new Map<string, number>();
-  for (const p of crmPrompts) {
-    if (!p.school_id) continue;
-    crmCountBySchoolId.set(p.school_id, (crmCountBySchoolId.get(p.school_id) ?? 0) + 1);
-  }
 
   const localSchools = ((localResult.data as unknown as LocalSchoolRow[] | null) ?? []).map((s) => ({
     id: s.id,
@@ -54,7 +62,7 @@ export async function GET() {
     byKey.set(canonicalSchoolKey(s.name), {
       name: s.name,
       crmId: s.id,
-      crmCount: crmCountBySchoolId.get(s.id) ?? 0,
+      crm: crmBySchoolId.get(s.id),
       localCount: 0,
     });
   }
@@ -65,17 +73,19 @@ export async function GET() {
       existing.localId = s.id;
       existing.localCount = s.promptCount;
     } else {
-      byKey.set(key, { name: s.name, localId: s.id, crmCount: 0, localCount: s.promptCount });
+      byKey.set(key, { name: s.name, localId: s.id, localCount: s.promptCount });
     }
   }
 
   const merged = Array.from(byKey.values())
+    // A local-only entry with no prompts is not a school anyone can use (the
+    // table has a placeholder row named "No School").
+    .filter((s) => s.crmId || s.localCount > 0)
     .map((s) => ({
       id: encodeSchoolId(s.crmId, s.localId),
       name: s.name,
-      // Never show fewer prompts than were already available before this
-      // change — show whichever source currently has more for this school.
-      prompt_count: Math.max(s.crmCount, s.localCount),
+      prompt_count: s.crm && s.crm.prompts.length > 0 ? s.crm.prompts.length : s.localCount,
+      no_supplement: s.crm?.confirmedNoSupplement ?? false,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 

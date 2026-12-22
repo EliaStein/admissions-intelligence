@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { essayService } from '../services/essayService';
-import { School, BasePrompt, SchoolPrompt, formatWordLimit } from '../types/prompt';
+import { SchoolListItem, BasePrompt, SchoolPrompt, formatWordLimit, ownPromptFor } from '../types/prompt';
 import { useAnalytics } from '../hooks/useAnalytics';
 import { useAuth } from '../hooks/useAuth';
 
@@ -62,8 +62,11 @@ export function PromptSelection({
   onSchoolSelect,
   onBack
 }: PromptSelectionProps) {
-  const [schools, setSchools] = useState<(School & { prompt_count: number })[]>([]);
+  const [schools, setSchools] = useState<SchoolListItem[]>([]);
   const [prompts, setPrompts] = useState<SchoolPrompt[]>([]);
+  // Which school `prompts` was loaded for. The empty-list message waits for
+  // this, so it cannot flash before the first load has run.
+  const [promptsSchool, setPromptsSchool] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const analytics = useAnalytics();
   const { user } = useAuth();
@@ -94,6 +97,7 @@ export function PromptSelection({
           const schoolName = schools.find((s) => s.id === selectedSchool)?.name ?? '';
           const promptData = await essayService.getPromptsBySchool(selectedSchool, schoolName);
           setPrompts(promptData);
+          setPromptsSchool(selectedSchool);
         } catch (error) {
           console.error('Error loading prompts:', error);
         } finally {
@@ -175,7 +179,11 @@ export function PromptSelection({
             >
               <h3 className="font-medium text-gray-900">{school.name}</h3>
               <p className="text-sm text-gray-500 mt-1">
-                {school.prompt_count} {school.prompt_count === 1 ? 'prompt' : 'prompts'} available
+                {school.prompt_count > 0
+                  ? `${school.prompt_count} ${school.prompt_count === 1 ? 'prompt' : 'prompts'} ${school.no_supplement ? 'from last year' : 'available'}`
+                  : school.no_supplement
+                    ? 'No supplemental essay this year'
+                    : 'No prompts on file'}
               </p>
             </button>
           ))}
@@ -185,7 +193,11 @@ export function PromptSelection({
   }
 
   // Show school-specific prompts
-  const selectedSchoolName = schools.find(s => s.id === selectedSchool)?.name;
+  const selectedSchoolItem = schools.find(s => s.id === selectedSchool);
+  const selectedSchoolName = selectedSchoolItem?.name;
+  const pickOwnPrompt = () => onPromptSelected(ownPromptFor(selectedSchool, selectedSchoolName ?? ''));
+  const promptsLoaded = promptsSchool === selectedSchool;
+  const showNotice = promptsLoaded && (prompts.length === 0 || !!selectedSchoolItem?.no_supplement);
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -207,6 +219,33 @@ export function PromptSelection({
           Back
         </button>
       </div>
+
+      {showNotice && (
+        // A school with nothing to pick used to be a blank page with no way
+        // forward. Say why, and offer the one route that still works. The
+        // wording is "our records show", not "the school does not ask": the
+        // records have been wrong for a few schools.
+        <div className="p-4 border rounded-lg border-gray-200 bg-gray-50 space-y-3">
+          <p className="text-gray-900">
+            {selectedSchoolItem?.no_supplement
+              ? `Our records show no required supplemental essay for ${selectedSchoolName} this year.`
+              : selectedSchoolItem && selectedSchoolItem.prompt_count > 0
+                ? `We couldn't load the prompts for ${selectedSchoolName}.`
+                : `We don't have prompts on file for ${selectedSchoolName ?? 'this school'}.`}
+          </p>
+          <p className="text-sm text-gray-600">
+            {prompts.length > 0
+              ? `Last year's prompts are below in case ${selectedSchoolName} still uses them. Writing to a different one? Use your own.`
+              : 'Writing an optional or program-specific essay? You can still get feedback on it.'}
+          </p>
+          <button
+            onClick={pickOwnPrompt}
+            className="px-4 py-2 rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors"
+          >
+            Use my own prompt
+          </button>
+        </div>
+      )}
 
       <div className="space-y-6 max-h-[calc(100vh-300px)] overflow-y-auto pr-4">
         {groupPromptsForDisplay(prompts).map((group) => (
@@ -235,6 +274,14 @@ export function PromptSelection({
             ))}
           </div>
         ))}
+        {prompts.length > 0 && !showNotice && (
+          <button
+            onClick={pickOwnPrompt}
+            className="text-sm text-primary-600 hover:text-primary-800 px-1"
+          >
+            Don&apos;t see your prompt? Use your own
+          </button>
+        )}
       </div>
     </div>
   );
