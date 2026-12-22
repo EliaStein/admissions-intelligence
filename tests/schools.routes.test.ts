@@ -92,15 +92,28 @@ describe('which source a school\'s prompts come from', () => {
     expect(prompts.every((p) => p.source === 'crm' && p.school_name === 'Yale University')).toBe(true);
   });
 
-  // UNC dropped its short answers for 2026-27; the CRM says so, and the app
-  // kept showing the two from the 2025 table.
-  it('shows no prompts, and says why, when the CRM has confirmed there is no supplement', async () => {
-    useCrm([{ id: 'crm-unc', name: 'UNC Chapel Hill' }], [crmRow('crm-unc', { application_cycle: '2025-2026' }), noSupplementMarker('crm-unc')]);
-    useLocalTables([{ id: 'loc-unc', name: 'University of North Carolina', prompts: ['2025 short answer 1', '2025 short answer 2'] }]);
+  // The CRM marks a school "no supplement" while the 2025 table still has
+  // prompts for it. The marker is right for some (UNC dropped its short
+  // answers) and wrong for others (Maryland still asks), so the prompts stay
+  // and the flag lets the picker present them as last year's.
+  it('keeps the 2025 prompts, flagged, when the CRM says there is no supplement', async () => {
+    useCrm([{ id: 'crm-umd', name: 'University of Maryland' }], [crmRow('crm-umd', { application_cycle: '2025-2026' }), noSupplementMarker('crm-umd')]);
+    useLocalTables([{ id: 'loc-umd', name: 'University of Maryland', prompts: ['If I could travel anywhere…', 'My favorite thing about last Tuesday…'] }]);
 
-    const [unc] = await list();
-    expect(unc).toMatchObject({ name: 'UNC Chapel Hill', prompt_count: 0, no_supplement: true });
-    expect(await promptsFor(unc.id)).toEqual([]);
+    const [umd] = await list();
+    expect(umd).toMatchObject({ prompt_count: 2, no_supplement: true });
+
+    const prompts = await promptsFor(umd.id, 'University of Maryland');
+    expect(prompts.map((p) => p.source)).toEqual(['local', 'local']);
+  });
+
+  it('shows no prompts when the CRM says there is no supplement and nothing older exists', async () => {
+    useCrm([{ id: 'crm-neu', name: 'Northeastern University' }], [noSupplementMarker('crm-neu')]);
+    useLocalTables([]);
+
+    const [neu] = await list();
+    expect(neu).toMatchObject({ prompt_count: 0, no_supplement: true });
+    expect(await promptsFor(neu.id)).toEqual([]);
   });
 
   it('falls back to the 2025 table only when the CRM has nothing for the school', async () => {

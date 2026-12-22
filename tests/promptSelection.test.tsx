@@ -25,6 +25,8 @@ const SCHOOLS = [
   { id: 'crm:northeastern', name: 'Northeastern University', prompt_count: 0, no_supplement: true },
   { id: 'crm:tulsa', name: 'University of Tulsa', prompt_count: 0, no_supplement: false },
   { id: 'crm:yale', name: 'Yale University', prompt_count: 2, no_supplement: false },
+  // Marked "no supplement" in the CRM while the 2025 table still has prompts.
+  { id: 'both:umd', name: 'University of Maryland', prompt_count: 1, no_supplement: true },
 ];
 const yalePrompt = (id: string, prompt: string): SchoolPrompt => ({
   id, school_id: 'crm:yale', school_name: 'Yale University', prompt, word_count: 400, min_word_count: null,
@@ -52,7 +54,11 @@ beforeEach(() => {
   onPromptSelected.mockReset();
   getSchools.mockReset().mockResolvedValue(SCHOOLS);
   getPromptsBySchool.mockReset().mockImplementation(async (schoolId: string) =>
-    schoolId === 'crm:yale' ? [yalePrompt('y1', 'Why Yale?'), yalePrompt('y2', 'Reflect on a community.')] : []
+    schoolId === 'crm:yale'
+      ? [yalePrompt('y1', 'Why Yale?'), yalePrompt('y2', 'Reflect on a community.')]
+      : schoolId === 'both:umd'
+        ? [{ ...yalePrompt('m1', 'If I could travel anywhere, I would go to…'), school_id: 'both:umd', school_name: 'University of Maryland', source: 'local' as const }]
+        : []
   );
 });
 afterEach(cleanup);
@@ -65,6 +71,7 @@ describe('PromptSelection — school list', () => {
     expect(northeastern.textContent).toContain('No supplemental essay this year');
     expect(screen.getByText('University of Tulsa').closest('button')!.textContent).toContain('No prompts on file');
     expect(screen.getByText('Yale University').closest('button')!.textContent).toContain('2 prompts available');
+    expect(screen.getByText('University of Maryland').closest('button')!.textContent).toContain('1 prompt from last year');
     expect(screen.queryByText(/0 prompts available/)).toBeNull();
   });
 });
@@ -75,7 +82,7 @@ describe('PromptSelection — a school with no prompts', () => {
     render(<Picker />);
     fireEvent.click(await screen.findByText('Northeastern University'));
 
-    await screen.findByText('Northeastern University does not ask for a supplemental essay this year.');
+    await screen.findByText('Our records show no required supplemental essay for Northeastern University this year.');
     fireEvent.click(screen.getByRole('button', { name: 'Use my own prompt' }));
 
     expect(onPromptSelected).toHaveBeenCalledTimes(1);
@@ -93,7 +100,7 @@ describe('PromptSelection — a school with no prompts', () => {
     fireEvent.click(await screen.findByText('University of Tulsa'));
 
     await screen.findByText("We don't have prompts on file for University of Tulsa.");
-    expect(screen.queryByText(/does not ask for a supplemental essay/)).toBeNull();
+    expect(screen.queryByText(/no required supplemental essay/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Use my own prompt' })).toBeTruthy();
   });
 
@@ -106,6 +113,25 @@ describe('PromptSelection — a school with no prompts', () => {
   });
 });
 
+describe('PromptSelection — a school the records say has no supplement, with last year\'s prompts', () => {
+  // The records are right for some of these schools and wrong for others, so
+  // the page says what the records show and still lists last year's prompts.
+  it('says so, lists last year\'s prompts, and offers the student\'s own prompt', async () => {
+    render(<Picker />);
+    fireEvent.click(await screen.findByText('University of Maryland'));
+
+    await screen.findByText('Our records show no required supplemental essay for University of Maryland this year.');
+    expect(screen.getByText(/Last year's prompts are below in case University of Maryland still uses them/)).toBeTruthy();
+
+    fireEvent.click(screen.getByText('If I could travel anywhere, I would go to…').closest('button')!);
+    expect(onPromptSelected.mock.calls[0][0]).toMatchObject({ id: 'm1', source: 'local' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use my own prompt' }));
+    expect(onPromptSelected.mock.calls[1][0]).toMatchObject({ school_name: 'University of Maryland', source: 'own' });
+    expect(screen.queryByText(/Don.t see your prompt/)).toBeNull(); // one way to do it, not two
+  });
+});
+
 describe('PromptSelection — a school with prompts', () => {
   it('lists them, and still offers "use your own" for a prompt that is not listed', async () => {
     render(<Picker />);
@@ -113,7 +139,7 @@ describe('PromptSelection — a school with prompts', () => {
 
     fireEvent.click((await screen.findByText('Why Yale?')).closest('button')!);
     expect(onPromptSelected.mock.calls[0][0]).toMatchObject({ id: 'y1', source: 'crm' });
-    expect(screen.queryByText(/does not ask for a supplemental essay|on file|couldn't load/)).toBeNull();
+    expect(screen.queryByText(/no required supplemental essay|on file|couldn't load/)).toBeNull();
 
     fireEvent.click(screen.getByText(/Don.t see your prompt\? Use your own/));
     expect(onPromptSelected.mock.calls[1][0]).toMatchObject({ school_name: 'Yale University', source: 'own' });

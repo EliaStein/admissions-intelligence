@@ -6,7 +6,10 @@ export interface School {
 /** One row of the "pick a school" list, from GET /api/schools. */
 export interface SchoolListItem extends School {
   prompt_count: number;
-  /** The CRM has confirmed this school asks for no supplemental essay this cycle. */
+  /**
+   * The CRM marks this school as asking for no supplemental essay this cycle.
+   * When prompt_count is above zero as well, those prompts are last cycle's.
+   */
   no_supplement: boolean;
 }
 
@@ -29,7 +32,7 @@ export interface SchoolPrompt extends BasePrompt {
   school_name?: string;
   // Which backend this row came from — 'crm' is the CRM's essay_prompts
   // table (the source of truth); 'local' is this app's own table, loaded once
-  // in August 2025 and used only for schools the CRM has no rows for.
+  // in August 2025 and used only when the CRM has no prompts for the school.
   source: PromptSource;
   // Choice-set metadata ("choose 2 of 4") — always present for 'crm' rows,
   // defaulted to a standalone-required set of one for 'local' rows, which

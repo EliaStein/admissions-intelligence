@@ -27,10 +27,16 @@ interface MergedSchool {
 // exists in both keeps both ids (see lib/schoolId) so the essay lookup can
 // fall back to the local table when the CRM has nothing for it.
 //
-// The CRM wins whenever it has rows for a school. The local table was loaded
-// once, in August 2025; "whichever source has more prompts" served last
-// cycle's prompts for 27 schools, including 15 the CRM had confirmed as
-// having no supplement this cycle.
+// The CRM's prompts win whenever it has any for a school. The local table was
+// loaded once, in August 2025; "whichever source has more prompts" served
+// last cycle's prompts as if current for schools the CRM had newer ones for.
+//
+// One case is deliberately not settled by the CRM alone: it marks a school
+// "no supplement" while the 2025 table still has prompts for it. A check of
+// those schools (2026-12) found the marker right for most (UNC, Georgia,
+// Miami, Tulane dropped theirs) and wrong for some (Maryland, Syracuse and
+// Scripps still ask). So the 2025 prompts stay available, and `no_supplement`
+// tells the picker to present them as last year's.
 export async function GET() {
   const [crmSchools, localResult] = await Promise.all([
     crmListSchools(),
@@ -78,7 +84,7 @@ export async function GET() {
     .map((s) => ({
       id: encodeSchoolId(s.crmId, s.localId),
       name: s.name,
-      prompt_count: s.crm ? s.crm.prompts.length : s.localCount,
+      prompt_count: s.crm && s.crm.prompts.length > 0 ? s.crm.prompts.length : s.localCount,
       no_supplement: s.crm?.confirmedNoSupplement ?? false,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));

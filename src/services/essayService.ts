@@ -17,7 +17,7 @@ export const essayService = {
   },
 
   // Backed by src/app/api/schools/essays/route.ts: the CRM's prompts for the
-  // school, or this app's own table when the CRM has nothing for it.
+  // school, or this app's own table when the CRM has none for it.
   async getPromptsBySchool(schoolId: string, schoolName: string): Promise<SchoolPrompt[]> {
     try {
       const params = new URLSearchParams({ schoolId, schoolName });

@@ -12,11 +12,10 @@ interface LocalPromptRow {
   schools: { name: string } | null;
 }
 
-/** The school's prompts from the CRM, or null when the CRM has no rows for it (or could not be reached). */
-async function fetchCrmPrompts(crmId: string, schoolName: string): Promise<SchoolPrompt[] | null> {
+/** The school's current prompts from the CRM: empty when it has none for the school or could not be reached. */
+async function fetchCrmPrompts(crmId: string, schoolName: string): Promise<SchoolPrompt[]> {
   const crm = latestCycleSupplementsBySchool(await crmEssayPromptsForSchools([crmId])).get(crmId);
-  if (!crm) return null;
-  return crm.prompts.map((r) => ({
+  return (crm?.prompts ?? []).map((r) => ({
     id: r.id,
     school_id: crmId,
     school_name: schoolName,
@@ -64,10 +63,11 @@ async function fetchLocalPrompts(localId: string, schoolName: string): Promise<S
 }
 
 // Essay prompts for one school, keyed by the composite id from GET
-// /api/schools. The CRM's answer wins whenever it has rows for the school,
-// including an empty list when it has confirmed "no supplement this cycle".
-// This app's own (legacy, August 2025) table is used only when the CRM has
-// nothing for the school or cannot be reached.
+// /api/schools. The CRM's prompts win whenever it has any for the school.
+// This app's own (legacy, August 2025) table is used when the CRM has none:
+// it has no rows for the school, it cannot be reached, or it marks the school
+// "no supplement" (see GET /api/schools for why that case keeps the 2025
+// prompts; the picker labels them as last year's).
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const schoolId = params.get('schoolId');
@@ -78,9 +78,9 @@ export async function GET(request: Request) {
 
   const { crmId, localId } = decodeSchoolId(schoolId);
   const [crmPrompts, localPrompts] = await Promise.all([
-    crmId ? fetchCrmPrompts(crmId, schoolName) : Promise.resolve(null),
+    crmId ? fetchCrmPrompts(crmId, schoolName) : Promise.resolve([] as SchoolPrompt[]),
     localId ? fetchLocalPrompts(localId, schoolName) : Promise.resolve([] as SchoolPrompt[]),
   ]);
 
-  return NextResponse.json(crmPrompts ?? localPrompts);
+  return NextResponse.json(crmPrompts.length > 0 ? crmPrompts : localPrompts);
 }
