@@ -195,7 +195,7 @@ export function PromptSelection({
   // Show school-specific prompts
   const selectedSchoolItem = schools.find(s => s.id === selectedSchool);
   const selectedSchoolName = selectedSchoolItem?.name;
-  const useOwnPrompt = () => onPromptSelected(ownPromptFor(selectedSchool, selectedSchoolName ?? ''));
+  const pickOwnPrompt = () => onPromptSelected(ownPromptFor(selectedSchool, selectedSchoolName ?? ''));
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -233,7 +233,7 @@ export function PromptSelection({
             Writing an optional or program-specific essay? You can still get feedback on it.
           </p>
           <button
-            onClick={useOwnPrompt}
+            onClick={pickOwnPrompt}
             className="px-4 py-2 rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors"
           >
             Use my own prompt
@@ -270,7 +270,7 @@ export function PromptSelection({
         ))}
         {prompts.length > 0 && (
           <button
-            onClick={useOwnPrompt}
+            onClick={pickOwnPrompt}
             className="text-sm text-primary-600 hover:text-primary-800 px-1"
           >
             Don&apos;t see your prompt? Use your own
